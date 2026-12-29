@@ -115,29 +115,36 @@ float castConcrete(float3 p, int part) {
     return tone;
 }
 
-// Wrap the chased panels around each part's turning axis. Differentiate
-// longitude before wrapping it to avoid a blurred stripe at the seam.
+// Project each panel once onto the flat faces of the cross. The ball
+// keeps its three repeating medallions, with gradients across the seam.
 float3 engravedArmour(float3 p, float3 n, int part, constant Frame &f,
                       texture2d_array<float> relief) {
-    float2 radial = part == 1 ? float2(-p.y, p.z) : p.xz;
-    float angle = atan2(radial.x, radial.y);
-    float cycles = part == 1 ? 6. : 3.;
-    float centre = part == 1 ? .16 : .56;
-    float u = .5 + (angle - centre) * cycles / (2. * M_PI_F);
-    float v = part == 1 ? .5 - p.x / 70. : (50. - p.y) / 160.;
-    if (part == 2) v = .5 - atan2(p.y, length(radial)) / M_PI_F;
-    float2 da = float2(radial.y, -radial.x) * (cycles / (2. * M_PI_F * max(1., dot(radial,radial))));
-    float2 dx = float2(dot(da, dfdx(radial)), dfdx(v));
-    float2 dy = float2(dot(da, dfdy(radial)), dfdy(v));
     constexpr sampler smp(s_address::repeat, t_address::clamp_to_edge, filter::linear,
                           mip_filter::linear, max_anisotropy(4));
-    float4 detail = relief.sample(smp, float2(u,v), uint(part), gradient2d(dx,dy));
-    float3 axis = (f.view * f.model[part == 1 ? 0 : 1]).xyz;
+    float4 detail;
+    float mask;
+    bool arms = part == 0 && (abs(p.y) <= 8. || abs(p.x) > 16.);
+    if (part == 2) {
+        float2 radial = p.xz;
+        float scale = 3. / (2. * M_PI_F);
+        float u = .5 + (atan2(p.x,p.z) - .56) * scale;
+        float v = .5 - atan2(p.y, length(radial)) / M_PI_F;
+        float2 da = float2(p.z, -p.x) * (scale / max(1., dot(radial,radial)));
+        float2 dx = float2(dot(da, dfdx(radial)), dfdx(v));
+        float2 dy = float2(dot(da, dfdy(radial)), dfdy(v));
+        detail = relief.sample(smp, float2(u,v), 2, gradient2d(dx,dy));
+        mask = smoothstep(29.5,29.95,length(p)) * smoothstep(10.,14.,length(radial));
+    } else {
+        float span = 14. + 14. * smoothstep(29.,36.,arms ? abs(p.x) : -p.y-70.);
+        float2 uv = arms ? float2(.5 - p.y / span, .5 - p.x / 80.)
+                         : float2(.5 + p.x / span, (50. - p.y) / 160.);
+        detail = relief.sample(smp, uv, uint(arms));
+        mask = smoothstep(5.5,6.,abs(p.z));
+        if (p.z < 0.) detail.r = 1. - detail.r;
+    }
+    float3 axis = (f.view * f.model[arms ? 0 : 1]).xyz;
     float3 tangent = cross(normalize(axis), n);
-    float mask = smoothstep(.17,.58,length(tangent));
-    if (part == 2) mask *= smoothstep(29.5,29.95,length(p)) * smoothstep(10.,14.,length(radial));
-    if (part == 1) mask *= 1. - smoothstep(34.1,34.9,abs(p.x));
-    if (part == 0) mask *= smoothstep(-110.,-108.5,p.y);
+    mask *= smoothstep(.17,.58,length(tangent));
     tangent /= max(.001, length(tangent));
     float2 slope = (detail.rg - .5) * (3.45 * mask);
     float3 normal = normalize(n + slope.x*tangent + slope.y*cross(n,tangent));
@@ -444,13 +451,14 @@ fragment float4 shade(Surface s [[stage_in]], constant Frame &f [[buffer(1)]],
     float occlusion = 1.0;
     float3 color = f.paint.xyz;
     bool timber = f.material == Wood;
+    bool engraved = f.material == Black || f.material == Angelic;
     if (part == 0) {
         if (timber) color = beech(float3(p.x + .038*p.y - 3, p.z + 23, p.y), 2.25);
-        if (f.material != Steel && f.material != Jelly && f.material != Pebble)
+        if (!engraved && f.material != Steel && f.material != Jelly && f.material != Pebble)
             occlusion *= .55 + .45 * smoothstep(12.5, 19., abs(p.y));
     } else if (part == 1) {
         if (timber) color = beech(float3(p.y - 36, p.z + 4, p.x), 2.45);
-        if (f.material != Pebble) {
+        if (!engraved && f.material != Pebble) {
             // Bowl bottoms receive less light than the turned rims.
             float rim = p.x < 0 ? 21.0 : 19.1;
             occlusion *= 1.0 - .21 * smoothstep(24., 29., abs(p.x)) * (1.-smoothstep(0., rim, length(p.yz)));
@@ -505,7 +513,7 @@ fragment float4 shade(Surface s [[stage_in]], constant Frame &f [[buffer(1)]],
             float diffuse = .51 + .61 * saturate(dot(n, key)) + .21 * saturate(dot(n, fill));
             return float4(color * castConcrete(p, part) * diffuse * occlusion, 1);
         }
-        if (f.material == Black || f.material == Angelic)
+        if (engraved)
             return float4(engravedArmour(p,n,part,f,relief) * occlusion, 1);
     }
     float diffuse = .65 + .38 * max(dot(n, key), 0.) + .23 * max(dot(n, fill), 0.);

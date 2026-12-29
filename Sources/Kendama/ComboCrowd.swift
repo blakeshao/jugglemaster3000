@@ -1,7 +1,7 @@
 import KendamaCore
 import QuartzCore
 
-/// A dot-matrix audience behind the toy, positioned relative to the grip.
+/// An audience behind the toy, positioned relative to the grip.
 final class ComboCrowd {
     // Keep the ken as the scale reference. Reserve extra room for the flyers
     // from the first row so their arrival never shifts the crowd downward.
@@ -92,23 +92,29 @@ final class ComboCrowd {
         private let phase: Int
         private var frames: [Int: CGImage] = [:]
         private var current = 0
+        private var style: CrowdStyle
+        private var reveal: Float = 0
+
+        // The glass shader handles transparency separately from its bright reflections.
+        private var portraitOpacity: Float { reveal * (style == .aero ? 1 : 0.5) }
 
         // Each column is one tick: rush in, hold at the top, overshoot, land.
         private static let travel: [CGFloat] = [1, 0.72, 0.46, 0.26, 0.12, 0.04, 0, 0, 0, 0]
         private static let skid: [CGFloat] = [0, 0, 0, 0, 0, 0, -14, -9, 3, 0]
         private static let hop: [CGFloat] = [0, 12, 21, 28, 28, 18, 0, 5, 3, 0]
 
-        init(_ seat: Seat, now: CFTimeInterval) {
+        init(_ seat: Seat, now: CFTimeInterval, style: CrowdStyle) {
+            self.style = style
             self.seat = seat
             cycle = seat.role.cycle(seat.variant)
             phase = seat.role == .dragon ? 0 : Int.random(in: cycle.indices)
             arrival = seat.role.isSpirit ? now : now + Double(Int.random(in: 0...2)) / 12
-            let first = seat.role.image(variant: seat.variant, frame: 0)
-            frames[0] = first
-            layer.contents = first
             layer.contentsScale = 2
             let scale = seat.role == .mecha ? LaserDuel.robotScale : (seat.role.isSpirit ? 1.25 : 1)
-            layer.bounds.size = CGSize(width: CGFloat(first.width) * scale / 2, height: CGFloat(first.height) * scale / 2)
+            let canvas = seat.role.canvas(seat.variant)
+            let unit = CGFloat(seat.role.pitch) * scale / 2
+            layer.bounds.size = CGSize(width: CGFloat(canvas.width) * unit, height: CGFloat(canvas.height) * unit)
+            setStyle(style)
             switch seat.role {
             case .buddha, .trump: layer.zPosition = -300
             case .angel: layer.zPosition = -20
@@ -130,10 +136,23 @@ final class ComboCrowd {
             return CGPoint(x: point.x.rounded(), y: point.y.rounded())
         }
 
+        func setStyle(_ style: CrowdStyle) {
+            self.style = style
+            frames.removeAll()
+            layer.magnificationFilter = style == .pixel ? .nearest : .linear
+            layer.minificationFilter = layer.magnificationFilter
+            layer.shadowOffset = .zero
+            layer.shadowRadius = 3
+            layer.shadowColor = CGColor(srgbRed: 0.65, green: 0.83, blue: 1, alpha: 1)
+            layer.shadowOpacity = style == .dots ? 0.38 : 0
+            if seat.role.isSpirit { layer.opacity = portraitOpacity }
+            show(current)
+        }
+
         private func show(_ cel: Int) {
-            guard current != cel else { return }
+            guard current != cel || frames.isEmpty else { return }
             if frames[cel] == nil {
-                frames[cel] = seat.role.image(variant: seat.variant, frame: cel)
+                frames[cel] = seat.role.image(variant: seat.variant, frame: cel, style: style)
             }
             current = cel
             layer.contents = frames[cel]
@@ -158,7 +177,8 @@ final class ComboCrowd {
             if seat.role.isSpirit {
                 // Reveal the two backdrop layers together, in place.
                 let t = reduced ? Float(1) : Float(min(1, max(0, now - arrival) / 0.75))
-                layer.opacity = 0.5 * t * t * (3 - 2 * t)
+                reveal = t * t * (3 - 2 * t)
+                layer.opacity = portraitOpacity
             } else if !reduced && tick < Self.travel.count {
                 let right = home.x > 0 || seat.role == .dragon
                 let sign: CGFloat = right ? 1 : -1
@@ -216,6 +236,17 @@ final class ComboCrowd {
     }
 
     let layer = CALayer()
+    var style: CrowdStyle = .dots {
+        didSet {
+            guard oldValue != style else { return }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            for actor in actors { actor.setStyle(style) }
+            for match in archers { match.duel.style = style }
+            duel.style = style
+            CATransaction.commit()
+        }
+    }
     private let duel = LaserDuel()
     private var robots: [Actor] = []
     private var archers: [(pair: [Actor], duel: AngelDuel)] = []
@@ -247,7 +278,7 @@ final class ComboCrowd {
             let active = seats.prefix { $0.role.milestone <= count }
             while actors.count > active.count { actors.removeLast() }
             while actors.count < active.count {
-                actors.append(Actor(seats[actors.count], now: now))
+                actors.append(Actor(seats[actors.count], now: now, style: style))
             }
             // Offscreen rendering uses sublayer order even with zPosition set.
             let visible = isExiting ? departures.map(\.layer) : spectatorLayers
@@ -260,7 +291,7 @@ final class ComboCrowd {
                 // Two diagonals cross below the high horizontal lane.
                 for (left, right) in [(0, 3), (4, 5), (2, 1)] {
                     let pair = [angels[left], angels[right]]
-                    archers.append((pair, AngelDuel(left: pair[0].layer, right: pair[1].layer)))
+                    archers.append((pair, AngelDuel(left: pair[0].layer, right: pair[1].layer, style: style)))
                 }
                 volleyStart = angels.map(\.arrival).max()!
             }

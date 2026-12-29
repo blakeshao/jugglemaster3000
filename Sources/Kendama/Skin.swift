@@ -11,6 +11,7 @@ struct Skin {
 
     var cupPhysics: CupPhysics {
         switch material {
+        case .black, .angelic: return .cross
         case .remote: return .remote
         case .macbook: return .macbook
         case .jade: return .jade

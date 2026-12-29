@@ -4,7 +4,7 @@ import QuartzCore
 extension Spectator {
     /// Sweep both blue wings open before the thrusters ignite.
     func winged(_ f: Int) -> DotGrid {
-        var art = DotGrid(43, 37)
+        var art = DotGrid(canvas(0))
         let open = [0, 2, 4, 7, 7, 5, 7][f]
         for row in 0..<23 {
             let taper = max(0, row - 14) / 2
@@ -121,7 +121,7 @@ extension Spectator {
     /// A pink mono-eye tracks across the visor, then the spiked shield
     /// swings across the chest. The shoulder horn stays on the other side.
     func armored(_ f: Int) -> DotGrid {
-        var art = DotGrid(41, 36)
+        var art = DotGrid(canvas(1))
         let crouch = (3...4).contains(f) ? 2 : 0
         art.stamp("""
         .....VVVVV.....
@@ -258,6 +258,9 @@ final class LaserDuel {
 
     let layer = CALayer()
     private var frames: [Int: CGImage] = [:]
+    var style: CrowdStyle = .dots {
+        didSet { frames.removeAll() }
+    }
 
     init() {
         layer.anchorPoint = CGPoint(x: 0, y: 0.5)
@@ -308,6 +311,6 @@ final class LaserDuel {
         }
         if shot.tick < 6 { burst(8, [2, 4, 6, 4, 3, 2][shot.tick]) }
         if shot.tick >= 4 { burst(60, [4, 8, 6, 3][shot.tick - 4]) }
-        return Spectator.render(art.rows)
+        return style.effect(art.rows)
     }
 }

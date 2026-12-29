@@ -5,6 +5,22 @@ up with the mouse, and play by hand or with keyboard-assisted tricks.
 
 ![The app icon](Docs/icon.png)
 
+## Install
+
+Needs macOS 14 or later, on Apple silicon or Intel. Paste this into Terminal:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/blakeshao/dama-ken/main/install.sh | bash
+```
+
+It downloads the latest release into `/Applications` and opens it. Run the same command again to update.
+
+**Or download it yourself:** get `Kendama.zip` from the
+[latest release](https://github.com/blakeshao/dama-ken/releases/latest), unzip it, and drag
+**Kendama** into Applications. The app isn't notarized yet, so the first time you open it macOS
+says it can't verify the developer. Click **Done**, then open **System Settings → Privacy &
+Security**, scroll down, and click **Open Anyway**. You only have to do this once.
+
 ## Build and run
 
 Needs macOS 14+ and the Swift toolchain (Xcode or just the Command Line Tools).
@@ -21,12 +37,12 @@ It has no Dock icon; look for the small kendama in the menu bar (that is also wh
 Right-click the toy or open the menu bar icon and choose **Skin**. Kendama
 remembers your selection. **Natural Beech** is the default.
 
-- **All Black** features a crowned mask in relief on the ball, engraved
-  scrollwork on both cups and pointed Gothic panels on the grip. Polished
-  edges catch the light as the blackened metal turns.
-- **Angelic White** features an eight-pointed morning star in pearl-white relief,
-  framed by engraved rings and sweeping plumes. Feather engravings, smaller
-  stars and beaded borders wrap around the handle and cups.
+- **All Black** pairs a blackened metal cross with a crowned mask in relief
+  on the ball. Engraved scrollwork runs along the arms of the cross, with
+  pointed Gothic panels down the grip.
+- **Angelic White** pairs a pearl-white cross with an eight-pointed morning
+  star on the ball. Engraved feathers and beaded borders accent the flared
+  ends of the cross.
 - **Stainless Steel** has a seamless joint between the cups and handle. The
   slim grip widens gradually toward the base, with a brushed finish throughout.
 - **Brutalist Concrete** pairs a chamfered block with a square grip, stepped base,
@@ -64,9 +80,17 @@ editing geometry, export the meshes from the repository root with Blender 5.3 an
 The wood model exporter reads Ken, Sarado and Tama from the scene. The concrete
 and steel exporters generate their own shapes. The steel exporter also generates
 the seamless jelly ken with the `--jelly` flag. Both finishes share the round
-Tama mesh. All exporters treat one Blender unit as 1 mm.
+Tama mesh. The toy exporters treat one Blender unit as 1 mm.
 
-To change the Gothic or angelic ornament, edit `Scripts/engrave.py`. Run it
+[Art/Crowd.blend](Art/Crowd.blend) contains both 3D casts. Scrub frames 1–24
+to see the pose library. Each character's children use local coordinates in
+spectator grid units. Edit their linked meshes, material viewport colors or
+transform keyframes, then run the crowd exporter below. The game controls
+pose timing. Running `Scripts/crowd/build.py` in Blender regenerates the
+entire scene from scratch and replaces manual edits.
+
+Both engraved finishes share the beveled cross and faceted spike from
+`Scripts/export-cross.py`. To change the ornament, edit `Scripts/engrave.py`. Run it
 after exporting the round Tama to rebuild both raised ball meshes and their
 relief maps. The pebble and jade exporters also use the round Tama as their
 starting point. The engraving script requires Python 3.11+, NumPy and SciPy.
@@ -75,7 +99,9 @@ keycaps. It uses `Chunghwa.png` for the pack's front and folded top.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender -b Art/Kendama.blend --python-exit-code 1 -P Scripts/export-model.py
+/Applications/Blender.app/Contents/MacOS/Blender -b Art/Crowd.blend --python-exit-code 1 -P Scripts/export-crowd.py
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P Scripts/export-block.py
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P Scripts/export-cross.py
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P Scripts/export-steel.py
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P Scripts/export-steel.py -- --jelly
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P Scripts/export-pebble.py
@@ -86,6 +112,20 @@ python3 Scripts/engrave.py
 ```
 
 ## Playing
+
+On first launch, follow the interactive tutorial beside the toy. Click the
+handle once and move it toward the middle of the screen. Practice throws
+run in slow motion. Follow the keys from left to right. Each one lights up
+when pressed. For side cups, move the pointer to the blue ring until
+it turns green. Each catch lesson advances when you land the trick.
+After Juggle, the card closes and you can keep playing.
+If you play with the TV Remote or MacBook, practice uses Natural Beech
+so you can see the cups and spike. Your skin returns when you finish.
+
+Press **R** to retry, **Return** to skip a step or **Esc** to end the
+tutorial while holding the toy. You can also click **Skip** before pickup.
+To play it again, right-click the toy or open the menu bar icon and choose
+**Start Tutorial**.
 
 Right-click the toy to open the standard macOS shortcut menu.
 Choose **How to Play** from this menu or the menu bar for
@@ -117,7 +157,7 @@ so you can practice alongside it. With Reduce Motion on, press Play to start.
 | **Shift-W** / **Shift-S** | move the hand 45 mm away / closer along the depth axis |
 | **Shift-scroll** | adjust hand depth in smaller steps |
 | **Right-click → Stand It Up Here** | restore the standing pose and automatic depth |
-| **Right-click** the toy | stand up, skin, size, trail color, sound, help and quit |
+| **Right-click** the toy | stand up, skin, crowd style, size, trail color, sound, tutorial, help and quit |
 
 ### Combos
 
@@ -127,13 +167,21 @@ Try **W → Space → Space** and land on the spike. You'll see
 **3× COMBO!** above **Double Ken Flip → Spike**. Shift-Space counts as a
 Reverse Ken Flip. Repeated moves get Double, Triple, Quadruple, then 5× and up.
 
-Every ten moves, another group of colored dot characters rushes in from
+Right-click the toy or use the menu bar to choose **Crowd Style**. **Colored Dots**
+adds a soft glow to the original spectators. **Frutiger Aero** uses richly colored
+crystal with a hint of transparency and bright reflections. **Brutalist Blocks**
+builds each spectator from offset gray concrete slabs and open frames. Metal
+renders both Blender casts and caches each pose for playback. **Black & White Pixels** uses crisp
+monochrome silhouettes.
+Kendama saves the crowd choice separately from the toy skin.
+
+Every ten moves, another group of spectators rushes in from
 the sides, leaving the center clear for the kendama. The lower rows fan out
 from the samurai down to the dogs just below the base cup. The angels flank
 the ball and the dragon circles above it. As new groups arrive, the spectators
 keep the same scale and the combo and timing bar stay beside your hand.
-Each spectator has a distinct routine at 12 frames per second. At full strength there
-are 22 people, six dogs, two giant robots, six angels and a dragon.
+Each spectator has a distinct routine at 12 frames per second. All four
+styles share the same cast and timing.
 
 | Combo | New arrivals |
 | --- | --- |
@@ -365,8 +413,12 @@ You can adjust it in **Physics → World → Gravity**.
   surfaces.
   Wrist turns and flips rotate about one axis. The slack cord uses a projected
   particle chain with depth interpolated between its ends.
-- **Sound.** Each clack is synthesised from a few damped modes of struck wood, with
-  loudness set by the impact speed and a minimum volume for soft landings.
+- **Sound.** Each skin has three [recorded impact mixes](Docs/Sounds.md) for
+  ball on ken, ball on floor and ken on floor. Frutiger Aero Jelly has a glass
+  clink. A bass kick and a short synth pluck accompany each hit.
+  Light taps have a softer attack.
+  Pitch varies slightly between hits, and speed controls loudness with a minimum
+  volume for gentle landings.
 
 ## Checking the physics
 

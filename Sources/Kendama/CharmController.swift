@@ -55,6 +55,7 @@ struct Settings {
     static let sizes: [(name: String, scale: CGFloat)] = [("Small", 0.75), ("Medium", 1.0), ("Large", 1.35)]
 
     var skin: Int
+    var crowdStyle: CrowdStyle
     var trailColor: TrailColor
     var size: Int
     var sound: Bool
@@ -63,6 +64,7 @@ struct Settings {
     init(defaults d: UserDefaults = .standard) {
         d.register(defaults: ["size": 1, "sound": true, "floatOnTop": true])
         skin = Skin.index(named: d.string(forKey: "skin"), legacy: d.object(forKey: "ballStyle") as? Int)
+        crowdStyle = CrowdStyle(rawValue: d.integer(forKey: "crowdStyle")) ?? .dots
         trailColor = TrailColor(d.object(forKey: "trailColor") as? Int ?? TrailColor.white.rgb)
         size = min(max(d.integer(forKey: "size"), 0), Settings.sizes.count - 1)
         sound = d.bool(forKey: "sound")
@@ -72,6 +74,7 @@ struct Settings {
     func save(to d: UserDefaults = .standard) {
         d.set(Skin.all[skin].name, forKey: "skin")
         d.removeObject(forKey: "ballStyle")
+        d.set(crowdStyle.rawValue, forKey: "crowdStyle")
         d.set(trailColor.rgb, forKey: "trailColor")
         d.set(size, forKey: "size")
         d.set(sound, forKey: "sound")
@@ -91,6 +94,8 @@ final class CharmController: NSObject {
     let keyCatcher: KeyCatcher
     private let sound = SoundEngine()
     private let meter = TrickMeter()
+    private let tutorialCard = TutorialCard()
+    private(set) var tutorial: Tutorial?
     private var trackingMenu: NSMenu?
     var menuProvider: (() -> NSMenu)?
 
@@ -117,6 +122,7 @@ final class CharmController: NSObject {
     private var orbitPoint: CGPoint?
     private var gripOffset = Vec2.zero
     private var hovering = false
+    private var overTutorialExit = false
 
     private var scale: CGFloat { Settings.sizes[settings.size].scale }
     var metresPerPoint: Double { 1 / (1000 * Double(scale)) }
@@ -147,6 +153,7 @@ final class CharmController: NSObject {
         self.world = world
         scene = CharmScene(scale: Settings.sizes[saved.size].scale, contentsScale: screen.backingScaleFactor,
                            style: Skin.all[saved.skin])
+        meter.crowd.style = saved.crowdStyle
         scene.trailColor = saved.trailColor
         super.init()
 
@@ -174,12 +181,15 @@ final class CharmController: NSObject {
         scene.root.insertSublayer(meter.crowd.layer, at: 0)
         scene.root.addSublayer(meter)
         scene.root.addSublayer(meter.comboLabel)
+        scene.root.addSublayer(tutorialCard.ring)
+        scene.root.addSublayer(tutorialCard)
         view.layer = scene.root
         view.wantsLayer = true
         view.addTrackingArea(NSTrackingArea(rect: .zero, options: [.activeAlways, .inVisibleRect, .cursorUpdate, .mouseMoved],
                                             owner: view, userInfo: nil))
         panel.contentView = view
 
+        sound.load(scene.style.material)
         sound.enabled = settings.sound
         loadKnobs()
         fitToScreen()
@@ -271,7 +281,13 @@ final class CharmController: NSObject {
         updateHover(mouse)
 
         let previousGrip = world.grabbed
-        world.advance(dt: dt * timeScale, hand: mouse + gripOffset)
+        let practicing = tutorial != nil && world.popProgress != nil
+        let speed = practicing ? min(timeScale, 0.35) : timeScale
+        world.advance(dt: dt * speed, hand: mouse + gripOffset)
+        if tutorial?.update(world, hand: mouse, now: link.targetTimestamp) == true {
+            resetInHand()
+        }
+        if tutorial?.finished == true { endTutorial() }
         // A buffered Q can complete between keyboard events.
         if world.juggling && world.grabbed != previousGrip {
             scene.ballGripOffset = world.grabbed == .ball ? .zero : nil
@@ -281,7 +297,12 @@ final class CharmController: NSObject {
         CATransaction.setDisableActions(true)
         let visible = panel.convertFromScreen(screen.visibleFrame)
         meter.sync(world, charge: popCharge, pointer: mouse, scale: scale,
-                   contentsScale: screen.backingScaleFactor, screen: visible, now: link.targetTimestamp)
+                   contentsScale: screen.backingScaleFactor, screen: visible, now: link.targetTimestamp, tutorial: tutorial)
+        if let tutorial {
+            tutorialCard.sync(tutorial, world: world, hand: mouse, charge: popCharge,
+                              toy: scene.kenCenter, meter: meter, scale: scale,
+                              screen: visible, contentsScale: screen.backingScaleFactor, now: link.targetTimestamp)
+        }
         CATransaction.commit()
 
         for e in world.drainImpacts() {
@@ -318,9 +339,11 @@ final class CharmController: NSObject {
 
     private func updateHover(_ mouse: Vec2? = nil) {
         guard trackingMenu == nil else { return }
-        let over = holding || orbitPoint != nil || scene.hitTest(mouse ?? mouseWorld(), in: world) != nil
+        let overExit = tutorial != nil && !holding && tutorialCard.overExit(panel.convertPoint(fromScreen: pointer))
+        let over = holding || orbitPoint != nil || overExit || scene.hitTest(mouse ?? mouseWorld(), in: world) != nil
         if panel.ignoresMouseEvents == over { panel.ignoresMouseEvents = !over }
-        if over != hovering {
+        if over != hovering || overExit != overTutorialExit {
+            overTutorialExit = overExit
             hovering = over
             updateCursor()
         }
@@ -329,6 +352,8 @@ final class CharmController: NSObject {
     func updateCursor() {
         if holding || orbitPoint != nil {
             NSCursor.closedHand.set()
+        } else if overTutorialExit {
+            NSCursor.pointingHand.set()
         } else if hovering {
             NSCursor.openHand.set()
         } else {
@@ -342,6 +367,7 @@ final class CharmController: NSObject {
         sticky = false
         gripOffset = .zero
         scene.ballGripOffset = nil
+        tutorial?.released()
         world.endGrab()
         keyCatcher.orderOut(nil)  // hands the keyboard back to whatever app you were in
         updateHover()
@@ -356,6 +382,10 @@ final class CharmController: NSObject {
             return
         }
         let p = event.locationInWindow
+        if tutorial != nil && tutorialCard.overExit(p) {
+            endTutorial()
+            return
+        }
         let m = Vec2(Double(p.x) * metresPerPoint, Double(p.y) * metresPerPoint)
         guard let id = scene.hitTest(m, in: world) else { return }
         if event.modifierFlags.contains(.option) {
@@ -369,6 +399,7 @@ final class CharmController: NSObject {
             scene.ballGripOffset = gripOffset
         }
         world.beginGrab(id, at: m + gripOffset)
+        tutorial?.input(.pickUp, now: CACurrentMediaTime())
         if takesKeyboard {
             keyCatcher.setFrameOrigin(panel.frame.origin)
             keyCatcher.makeKeyAndOrderFront(nil)
@@ -441,11 +472,25 @@ final class CharmController: NSObject {
         guard holding, let charge = popCharge else { return }
         cancelCharge()
         world.pop(charge: charge)
+        tutorial?.input(.pop, now: CACurrentMediaTime())
+    }
+
+    private func resetInHand() {
+        cancelCharge()
+        gripOffset = .zero
+        scene.resetGrip()
+        world.resetInHand(at: mouseWorld())
+        wake()
     }
 
     func playKey(_ key: String, shift: Bool) {
         guard holding else { return }
         switch key {
+        case "\u{1b}" where tutorial != nil: endTutorial()
+        case "\r" where tutorial != nil:
+            tutorial?.next()
+            if tutorial?.finished == true { endTutorial() }
+            else { resetInHand() }
         case "a", "d":
             let direction = key == "a" ? 1 : -1
             if shift {
@@ -453,28 +498,31 @@ final class CharmController: NSObject {
             } else {
                 if chargeStart != nil && world.popProgress == nil && world.grabbed == .ball { releasePop() }
                 world.turnQuarter(direction)
+                tutorial?.input(key == "a" ? .left : .right, now: CACurrentMediaTime())
             }
         case "r":
-            cancelCharge()
-            gripOffset = .zero
-            scene.resetGrip()
-            world.resetInHand(at: mouseWorld())
-            wake()
+            resetInHand()
+            tutorial?.reset()
+            tutorial?.input(.reset, now: CACurrentMediaTime())
         case "w" where shift: world.moveInDepth(by: -0.045)
         case "s" where shift: world.moveInDepth(by: 0.045)
         case "w" where !world.yanking:
             if chargeStart == nil { chargeStart = CACurrentMediaTime() }
         case "s":
             if chargeStart != nil && world.trickGrip == .handle && world.popProgress == nil { releasePop() }
-            world.yank()
+            if world.yank() { tutorial?.input(.yank, now: CACurrentMediaTime()) }
         case "x": world.cushion()
-        case " ": world.flipKen(direction: shift ? -1 : 1)
+        case " ":
+            world.flipKen(direction: shift ? -1 : 1)
+            tutorial?.input(shift ? .reverse : .flip, now: CACurrentMediaTime())
         case "e":
             if chargeStart != nil && world.popProgress == nil && world.canLaunchAlternate { releasePop() }
             world.toggleLanding()
+            if world.aimingBird { tutorial?.input(.alternate, now: CACurrentMediaTime()) }
         case "f": world.strike()
         case "q":
             guard world.changeGrip(.ball) else { return }
+            tutorial?.input(.swap, now: CACurrentMediaTime())
             // A keyboard transfer centres the new grip on the pointer.
             gripOffset = .zero
             scene.ballGripOffset = world.grabbed == .ball ? .zero : nil
@@ -497,6 +545,21 @@ final class CharmController: NSObject {
 
     // MARK: Menu actions
 
+    func startTutorial() {
+        if holding { release() }
+        tutorial = Tutorial()
+        applySkin()
+        standUp(at: panel.convertPoint(toScreen: scene.kenCenter))
+    }
+
+    func endTutorial() {
+        tutorial = nil
+        tutorialCard.isHidden = true
+        tutorialCard.ring.isHidden = true
+        applySkin()
+        updateHover()
+    }
+
     func standUp(at anchor: CGPoint? = nil) {
         if holding { release() }
         let s = anchor == nil ? CharmController.screenUnderMouse() : screen
@@ -514,11 +577,29 @@ final class CharmController: NSObject {
     func setSkin(_ i: Int, persist: Bool = true) {
         settings.skin = i
         if persist { settings.save() }
-        scene.style = Skin.all[i]
+        applySkin()
+    }
+
+    private func applySkin() {
+        // Box-shaped pieces lack a real spike and cups. Practise with the
+        // wooden toy without overwriting the player's choice in Settings.
+        let selected = Skin.all[settings.skin]
+        let box = selected.material == .remote || selected.material == .macbook
+        let style = tutorial != nil && box ? Skin.all[Skin.defaultIndex] : selected
+        guard style.material != scene.style.material else { return }
+        scene.style = style
+        sound.load(scene.style.material)
         world.cupPhysics = scene.style.cupPhysics
         scene.scale = scale
         scene.contentsScale = screen.backingScaleFactor
         scene.sync(world, dt: 0)
+    }
+
+    func setCrowdStyle(_ style: CrowdStyle) {
+        guard style != settings.crowdStyle else { return }
+        settings.crowdStyle = style
+        settings.save()
+        meter.crowd.style = style
     }
 
     func setTrailColor(_ color: TrailColor) {

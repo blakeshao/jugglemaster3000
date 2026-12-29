@@ -41,7 +41,7 @@ final class PhysicsPanel: NSObject {
 
         for (index, group) in Knobs.groups.enumerated() {
             let header = NSTextField(labelWithString: group.title.uppercased())
-            header.font = .systemFont(ofSize: 10.5, weight: .semibold)
+            header.font = Satoshi.font(10.5, .bold)
             header.textColor = .secondaryLabelColor
             column.addArrangedSubview(header)
             if index > 0 { column.setCustomSpacing(13, after: column.arrangedSubviews[column.arrangedSubviews.count - 2]) }
@@ -52,9 +52,9 @@ final class PhysicsPanel: NSObject {
         let reset = NSButton(title: "Reset to Defaults", target: self, action: #selector(resetAll))
         reset.bezelStyle = .rounded
         reset.controlSize = .small
-        reset.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        reset.font = Satoshi.font(NSFont.smallSystemFontSize, .medium)
         let note = NSTextField(labelWithString: "Changes apply as you drag.")
-        note.font = .systemFont(ofSize: 10.5)
+        note.font = Satoshi.font(10.5)
         note.textColor = .tertiaryLabelColor
         let footer = NSStackView(views: [reset, note])
         footer.orientation = .horizontal
@@ -78,7 +78,7 @@ final class PhysicsPanel: NSObject {
 
     private func row(for knob: Knob) -> NSView {
         let title = NSTextField(labelWithString: knob.title)
-        title.font = .systemFont(ofSize: 12)
+        title.font = Satoshi.font(12, .medium)
         title.toolTip = knob.hint
         title.widthAnchor.constraint(equalToConstant: 116).isActive = true
 
@@ -92,7 +92,7 @@ final class PhysicsPanel: NSObject {
         sliders[knob.key] = slider
 
         let value = NSTextField(labelWithString: "")
-        value.font = .monospacedDigitSystemFont(ofSize: 11.5, weight: .regular)
+        value.font = Satoshi.font(11.5, tabularDigits: true)
         value.textColor = .secondaryLabelColor
         value.alignment = .right
         value.widthAnchor.constraint(equalToConstant: 62).isActive = true

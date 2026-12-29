@@ -228,7 +228,7 @@ final class CharmScene {
         switch style.material {
         case .steel: drillDepth = 7.5
         case .jelly: drillDepth = 10.7
-        case .pebble: drillDepth = 6
+        case .pebble, .black, .angelic: drillDepth = 6
         case .jade: drillDepth = 37
         case .concrete: drillDepth = 14
         default: drillDepth = 13.1
@@ -282,9 +282,13 @@ final class CharmScene {
                 else if p.y > 0 { r = 11 - 0.12 * p.y }
                 else { r = min(21, 11 + 9.6 * base * base) }
                 s = abs(p.x) > 35 ? 0 : 11.8 + 12.8 * cup * cup
-            } else if style.material == .pebble {
-                if (abs(p.x) < 43 && abs(p.y) < 12) ||
-                   (abs(p.x) < 12 && (-112 ... 18).contains(p.y)) {
+            } else if style.material == .pebble || style.cupPhysics == .cross {
+                // The flat cross flares at all three cup rims.
+                let cross = style.cupPhysics == .cross
+                let top: Float = cross ? 52 : 18
+                let width: Float = cross && (abs(p.x) > 29 || p.y < -99) ? 17 : 12
+                if (abs(p.x) < 43 && abs(p.y) < width) ||
+                   (abs(p.x) < width && (-112 ... top).contains(p.y)) {
                     path[i].z = max(p.z, 7.6)
                 }
                 continue

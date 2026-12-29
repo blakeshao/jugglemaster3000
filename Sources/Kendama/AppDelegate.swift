@@ -32,9 +32,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             selfTest?.run()
             return
         }
-        if !UserDefaults.standard.bool(forKey: "hasShownHelp") {
-            UserDefaults.standard.set(true, forKey: "hasShownHelp")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.showHelp() }
+        if physicsPanel == nil && !UserDefaults.standard.bool(forKey: "hasShownTutorial") {
+            controller.startTutorial()
+            UserDefaults.standard.set(true, forKey: "hasShownTutorial")
         }
     }
 
@@ -104,11 +104,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         let skins = submenu("Skin", Skin.all.map(\.name), selected: s.skin, action: #selector(pickSkin(_:)))
         menu.addItem(skins)
+        let crowd = submenu("Crowd Style", CrowdStyle.allCases.map(\.name), selected: s.crowdStyle.rawValue,
+                            action: #selector(pickCrowdStyle(_:)))
+        for (item, style) in zip(crowd.submenu!.items, CrowdStyle.allCases) {
+            item.image = style.preview
+        }
+        menu.addItem(crowd)
         menu.addItem(trailColorMenu(s.trailColor))
         menu.addItem(submenu("Size", Settings.sizes.map(\.name), selected: s.size, action: #selector(pickSize(_:))))
         menu.addItem(.separator())
         menu.addItem(item("Sound", #selector(toggleSound), on: s.sound))
         menu.addItem(.separator())
+        if controller.tutorial != nil {
+            menu.addItem(item("Restart Tutorial", #selector(startTutorial)))
+            menu.addItem(item("End Tutorial", #selector(endTutorial)))
+        } else {
+            menu.addItem(item("Start Tutorial", #selector(startTutorial)))
+        }
         menu.addItem(item("How to Play…", #selector(showHelp)))
         menu.addItem(item("Quit Kendama", #selector(quit), key: "q"))
     }
@@ -120,6 +132,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func pickSize(_ sender: NSMenuItem) { controller.setSize(sender.tag) }
     @objc private func toggleSound() { controller.toggleSound() }
     @objc private func quit() { NSApp.terminate(nil) }
+
+    @objc private func pickCrowdStyle(_ sender: NSMenuItem) {
+        if let style = CrowdStyle(rawValue: sender.tag) { controller.setCrowdStyle(style) }
+    }
 
     @objc private func pickTrailColor(_ sender: NSMenuItem) {
         let color = TrailColor(sender.tag)
@@ -146,6 +162,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if physicsPanel == nil { physicsPanel = PhysicsPanel(controller: controller) }
         physicsPanel?.show(on: controller.panel.screen)
     }
+
+    @objc private func startTutorial() { controller.startTutorial() }
+    @objc private func endTutorial() { controller.endTutorial() }
 
     @objc private func showHelp() {
         if guide == nil { guide = SkillGuideWindow() }

@@ -1,7 +1,7 @@
 /// A run of moves can span several pops. Keep only the recent names for
 /// the desktop readout, but count every completed move in the chain.
-struct Combo {
-    enum Move: String {
+package struct Combo {
+    package enum Move: String, Sendable {
         case flip = "Ken Flip", reverseFlip = "Reverse Ken Flip"
         case juggle = "Juggle", kenTap = "Ken Tap", ballStrike = "Ball Strike"
         case spike = "Spike", yank = "Yank Spike", downspike = "Downspike"
@@ -27,6 +27,7 @@ struct Combo {
     }
 
     private var runs: [Run] = []
+    var recentMoves: [Move] { runs.map(\.move) }
     private(set) var count = 0
     private(set) var text = ""
     private var lastMove = 0.0

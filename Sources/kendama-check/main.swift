@@ -191,6 +191,11 @@ do {
         return w
     }
     for (direction, name) in [(-1, "Big Cup"), (1, "Small Cup")] {
+        let cross = turn(.cross, direction, slide: Double(direction) * 0.060)
+        let seat = ballInKen(cross)
+        check("cross catches on the end of the \(name) arm", cross.comboText == name
+              && abs(seat.x * Double(direction) - 66.66) < 1 && abs(seat.y) < 2,
+              "at (\(fmt(seat.x)), \(fmt(seat.y))) mm, \(cross.comboText)")
         let wood = turn(.standard, direction)
         let jade = turn(.jade, direction)
         let p = ballInKen(jade)

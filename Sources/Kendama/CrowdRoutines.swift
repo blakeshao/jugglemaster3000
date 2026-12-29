@@ -9,7 +9,7 @@ extension Spectator {
     ]
 
     static func schoolkid(_ variant: Int, _ frame: Int) -> DotGrid {
-        var art = DotGrid(23, 19)
+        var art = DotGrid(Spectator.pupil.canvas())
         let sleepy = variant == 3 && (2...5).contains(frame)
         let yawn = variant == 1 && frame >= 3
         let kick = variant == 2 && (2...4).contains(frame)
@@ -94,7 +94,7 @@ extension Spectator {
     ]
 
     static func salaryman(_ variant: Int, _ frame: Int) -> DotGrid {
-        var art = DotGrid(31, 25)
+        var art = DotGrid(Spectator.salaryman.canvas())
         let stunt = (4...6).contains(frame)
         let reach = stunt ? frame - 3 : 0
         let hiccup = frame == 7
@@ -203,7 +203,7 @@ extension Spectator {
 
 extension Spectator {
     static func dogTrick(_ frame: Int) -> DotGrid {
-        var art = DotGrid(19, 15)
+        var art = DotGrid(Spectator.dog.canvas())
         switch frame {
         case 5...7:
             // The ears fold under the chin as the paws pedal overhead.

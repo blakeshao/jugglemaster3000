@@ -114,7 +114,13 @@ public final class KendamaWorld {
     // MARK: Materials
 
     public var cupPhysics: CupPhysics = .standard {
-        didSet { if oldValue != cupPhysics { wake() } }
+        didSet {
+            guard oldValue != cupPhysics else { return }
+            if oldValue == .cross || cupPhysics == .cross {
+                kenGeo = KenGeometry.make(cross: cupPhysics == .cross)
+            }
+            wake()
+        }
     }
 
     /// Lacquered wood on wood.
@@ -156,7 +162,7 @@ public final class KendamaWorld {
     // MARK: State
 
     public internal(set) var bodies: [Body]
-    public let kenGeo: KenGeometry
+    public private(set) var kenGeo: KenGeometry
     public let ballGeo: BallGeometry
     public internal(set) var rope: Rope
     public static let defaultGravity = 22.0
@@ -192,6 +198,7 @@ public final class KendamaWorld {
     var tricks = TrickState()
     var combo = Combo()
     public var comboCount: Int { combo.count }
+    package var recentMoves: [Combo.Move] { combo.recentMoves }
     public var comboText: String { combo.text }
     var grabLocal = Vec2.zero
     /// The arm behind the grip. A mouse can cross the room in a fifth of a
