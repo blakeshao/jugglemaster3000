@@ -5,7 +5,7 @@ final class Tutorial {
     enum Step: String, CaseIterable {
         case lift = "Pick it up", reset = "Reset", spike = "Spike", flip = "Ken Flip"
         case big = "Big Cup", small = "Small Cup", base = "Base Cup"
-        case yank = "Yank Spike", bird = "Bird · 极意", lighthouse = "Lighthouse"
+        case yank = "Yank Spike", bird = "Bird", lighthouse = "Lighthouse"
         case juggle = "Juggle"
 
         var keys: [Skill.Input] {

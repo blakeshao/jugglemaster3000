@@ -32,7 +32,7 @@ final class TrickMeter: CALayer {
     private let label = CATextLayer()
     private let landingHint = CATextLayer()
     private var practiceSide: CGFloat = 1
-    private let trackWidth: CGFloat = 124
+    private let trackWidth: CGFloat = 192
     private let inset: CGFloat = 16
     private let trackY: CGFloat = 11
     private let thickness: CGFloat = 2
@@ -108,7 +108,7 @@ final class TrickMeter: CALayer {
         // Reserve the burst's full width even before the first catch. New
         // spectators can spread behind the HUD without moving either readout.
         let margin = tutorial == nil ? ComboLabel.width / 2 + 24 : TutorialCard.width / 2 + 12
-        let distance = tutorial == nil ? 160 : TutorialCard.width / 2 + 132 * scale
+        let distance = tutorial == nil ? 194 : TutorialCard.width / 2 + 132 * scale
         // Keep the stack on the same side when sliding across the centre.
         if tutorial != nil {
             if x + distance + margin > screen.maxX { practiceSide = -1 }
@@ -145,8 +145,8 @@ final class TrickMeter: CALayer {
             || world.swapQueued || world.yankQueued
         // Keep the landing choice visible while the timed actions change.
         let hint: String
-        let ballOptions = "A Big · D Small · E Plane"
-        let kenOption = world.offersBird ? "E  极意" : "E  Stall"
+        let ballOptions = "A Lunar · D Small Cup Lunar · E Airplane"
+        let kenOption = world.offersBird ? "E  Bird" : "E  Handle Stall"
         if world.swapQueued {
             if let option = world.queuedLanding {
                 hint = "\(option.rawValue) after Q"
@@ -157,9 +157,9 @@ final class TrickMeter: CALayer {
             hint = world.selectingForBall ? ballOptions : kenOption
         } else if world.canSelectLanding {
             switch world.landingOption {
-            case .bigCap: hint = "A Plane · D Lighthouse"
-            case .smallCap: hint = "A Lighthouse · D Plane"
-            case .airplane: hint = "A Small · D Big · E Base"
+            case .lunar: hint = "A Airplane · D Lighthouse"
+            case .smallCupLunar: hint = "A Lighthouse · D Airplane"
+            case .airplane: hint = "A Small Cup Lunar · D Lunar · E Cancel"
             case .leftBird, .rightBird: hint = "A / D  Side · E Cancel"
             case .stall: hint = "E  Cancel"
             case nil: hint = world.selectingForBall ? ballOptions : kenOption

@@ -5,9 +5,9 @@ public enum TrickGrip {
 }
 
 public enum LandingOption: String {
-    case leftBird = "Left 极意", rightBird = "Right 极意"
-    case stall = "Stall", airplane = "Airplane"
-    case bigCap = "Big Cap", smallCap = "Small Cap"
+    case leftBird = "Left Bird", rightBird = "Right Bird"
+    case stall = "Handle Stall", airplane = "Airplane"
+    case lunar = "Lunar", smallCupLunar = "Small Cup Lunar"
 }
 
 // Keep a signed half-turn so A A and D D pitch in opposite directions.
@@ -23,8 +23,8 @@ enum LandingAim {
         switch self {
         case .bird(let left): return left ? .leftBird : .rightBird
         case .stall: return .stall
-        case .ball(1): return .bigCap
-        case .ball(-1): return .smallCap
+        case .ball(1): return .lunar
+        case .ball(-1): return .smallCupLunar
         case .ball: return .airplane
         }
     }
@@ -193,10 +193,10 @@ extension KendamaWorld {
     public var aimingBird: Bool { landingOption == .leftBird || landingOption == .rightBird }
     public var aimingAtRim: Bool { aimingBird || landingOption == .stall }
     public var aimingAirplane: Bool { landingOption == .airplane }
-    public var aimingCap: Bool { landingOption == .bigCap || landingOption == .smallCap }
+    public var aimingLunar: Bool { landingOption == .lunar || landingOption == .smallCupLunar }
     public var selectingForBall: Bool { swapQueued ? grabbed == .ken : grabbed == .ball }
-    public var aimingWithBall: Bool { aimingAirplane || aimingCap }
-    private var holdsOnContact: Bool { aimingAtRim || aimingCap }
+    public var aimingWithBall: Bool { aimingAirplane || aimingLunar }
+    private var holdsOnContact: Bool { aimingAtRim || aimingLunar }
     public var canLaunchAlternate: Bool {
         grabbed == .ball || (handleAlternate != nil && (turningGrip || ballCenter.y >= kenOrigin.y))
     }
@@ -303,8 +303,8 @@ extension KendamaWorld {
         if yanking { return .yank }
         if grabbed == .ball {
             switch landingOption {
-            case .bigCap: return .bigCap
-            case .smallCap: return .smallCap
+            case .lunar: return .lunar
+            case .smallCupLunar: return .smallCupLunar
             case .airplane: return .airplane
             default: return .lighthouse
             }
@@ -610,7 +610,7 @@ extension KendamaWorld {
     func finishBallApproach(_ contact: Contact, newFlight: Bool) {
         if strikeRebound && !tricks.struck && contact.kind == .ballKen {
             tricks.struck = true
-            combo.record(grabbed == .ball ? .kenTap : .ballStrike, at: time)
+            combo.record(grabbed == .ball ? .kenTap : .tap, at: time)
         }
         if yanking || downspiking || aimingAirplane {
             // A passing rim or a missed spike must never stop the action.

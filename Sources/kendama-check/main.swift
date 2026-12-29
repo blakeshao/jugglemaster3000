@@ -875,7 +875,7 @@ do {
     play("QWFX", base, 0, "tap the airborne handle into lighthouse", "Ken Tap → Lighthouse")
     play("CWX", base, .pi, "candle", "Candle")
     play("QWX", base, 0, "lighthouse", "Lighthouse")
-    play("WDFX", big, -.pi / 2, "strike the ball and catch the rebound", "Ball Strike → Big Cup")
+    play("WDFX", big, -.pi / 2, "strike the ball and catch the rebound", "Tap → Big Cup")
 
     let w = makeWorld()
     let hand = hold(w, origin: Vec2(0.75, 0.6), angle: 0)
@@ -1139,11 +1139,11 @@ do {
         let height = p.y - KenDesign.saradoRadius(x)
         check("spike E then \(side > 0 ? "A" : "D") seats the hole between the cup and spike",
               w.aimingBird && cos(w.ken.angle) > 0.99 && abs(p.x - x) < 3
-              && (21...27).contains(height) && w.comboText == "极意",
+              && (21...27).contains(height) && w.comboText == "Bird",
               "ball (\(fmt(p.x)), \(fmt(p.y))) mm")
         w.pop()
         w.run(seconds: 1, hand: hand)
-        check("a new pop from 极意 defaults to spike", w.comboText == "极意 → Spike", w.comboText)
+        check("a new pop from Bird defaults to spike", w.comboText == "Bird → Spike", w.comboText)
     }
     w.resetInHand(at: hand)
     w.pop()
@@ -1155,7 +1155,7 @@ do {
     let locked = !w.canSelectLanding && w.landingOption == chosen
     w.run(seconds: 0.45, hand: hand)
     check("spike E alone chooses a side and holds without X after the window closes",
-          locked && w.aimingBird && !w.cushioned && w.comboText == "极意" && abs(ballInKen(w).x) > 30, "")
+          locked && w.aimingBird && !w.cushioned && w.comboText == "Bird" && abs(ballInKen(w).x) > 30, "")
     w.resetInHand(at: hand)
     w.pop()
     w.toggleLanding()
@@ -1286,7 +1286,7 @@ do {
     let hand = Vec2(0.75, 0.49)
     let gap = KenDesign.cupRadius - BallDesign.radius
     for side in [1, -1] {
-        let name = side > 0 ? "Big Cap" : "Small Cap"
+        let name = side > 0 ? "Lunar" : "Small Cup Lunar"
         let seat = Vec2(side > 0 ? KenDesign.bigCupCenterX + gap : KenDesign.smallCupCenterX - gap, 0)
         for juggle in [false, true] {
             w.resetInHand(at: hand)
@@ -1307,20 +1307,20 @@ do {
             let error = (ballInKen(w) - seat).length
             let title = (juggle ? "Juggle → " : "") + name
             check("\(title) lands once and holds without X", queued && hits == 1 && w.comboText == title
-                  && w.grabbed == .ball && w.aimingCap && sin(w.ken.angle) * Double(side) > 0.99 && error < 3,
+                  && w.grabbed == .ball && w.aimingLunar && sin(w.ken.angle) * Double(side) > 0.99 && error < 3,
                   "\(w.comboText), \(hits) landing(s), seat error \(fmt(error)) mm")
             w.changeGrip(.ball)
             w.run(seconds: 0.45, hand: hand)
             check("Q returns \(name) to the same cup in handle grip", w.grabbed == .ken
-                  && !w.aimingCap && (ballInKen(w) - seat).length < 3, "")
+                  && !w.aimingLunar && (ballInKen(w) - seat).length < 3, "")
         }
     }
     for side in [1, -1] {
         w.resetInHand(at: hand)
         w.changeGrip(.ball)
         w.pop()
-        let first: LandingOption = side > 0 ? .bigCap : .smallCap
-        let other: LandingOption = side > 0 ? .smallCap : .bigCap
+        let first: LandingOption = side > 0 ? .lunar : .smallCupLunar
+        let other: LandingOption = side > 0 ? .smallCupLunar : .lunar
         var cycled = true
         for expected: LandingOption? in [first, .airplane, other, nil] {
             w.turnQuarter(side)
@@ -1347,7 +1347,7 @@ do {
     w.run(seconds: 0.51, hand: hand)
     w.turnQuarter(-1)
     w.strike()
-    let switched = w.landingOption == .bigCap && !w.strikeReady && !w.changeGrip(.ball)
+    let switched = w.landingOption == .lunar && !w.strikeReady && !w.changeGrip(.ball)
     w.turnQuarter(-1)
     let cancelled = w.landingOption == nil
     w.run(seconds: 0.20, hand: hand)
@@ -1356,23 +1356,23 @@ do {
     w.turnQuarter(-1)
     w.cushion()
     w.run(seconds: 0.6, hand: hand)
-    check("D turns airplane to big cap then lighthouse, and late turns are ignored",
-          switched && cancelled && w.landingOption == .bigCap && w.cushioned && w.comboText == "Big Cap",
+    check("D turns airplane to lunar then lighthouse, and late turns are ignored",
+          switched && cancelled && w.landingOption == .lunar && w.cushioned && w.comboText == "Lunar",
           w.comboText)
     w.pop()
     w.run(seconds: 0.61, hand: hand)
     w.cushion()
     w.run(seconds: 0.5, hand: hand)
     let base = KenDesign.baseCupCenterY + gap
-    check("a new pop from a cap lands lighthouse", w.landingOption == nil
-          && abs(ballInKen(w).y - base) < 3 && w.comboText == "Big Cap → Lighthouse", w.comboText)
+    check("a new pop from a lunar lands lighthouse", w.landingOption == nil
+          && abs(ballInKen(w).y - base) < 3 && w.comboText == "Lunar → Lighthouse", w.comboText)
     w.pop()
     w.flipKen(direction: 1)
     w.turnQuarter(-1)
     w.run(seconds: 1, hand: hand)
-    let flipped = w.landingOption == .smallCap && w.comboText.hasSuffix("Ken Flip → Small Cap")
+    let flipped = w.landingOption == .smallCupLunar && w.comboText.hasSuffix("Ken Flip → Small Cup Lunar")
     w.turnQuarter(1)
-    check("a wrist turn releases a flipped cap", flipped && w.landingOption == nil, w.comboText)
+    check("a wrist turn releases a flipped lunar", flipped && w.landingOption == nil, w.comboText)
 }
 
 print("— midair grip swaps")
