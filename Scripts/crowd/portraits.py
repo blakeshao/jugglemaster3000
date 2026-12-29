@@ -2,7 +2,7 @@
 
 from functools import cache
 from itertools import pairwise
-from math import cos, exp, pi, sin
+from math import copysign, cos, exp, pi, sin
 
 import bmesh
 import stone
@@ -26,11 +26,11 @@ BUDDHA = (
 TRUMP = (
     (-4.6, 0.6, 2.1),
     (-4.34, 2.05, 3.06),
-    (-3.74, 3.25, 3.55),
-    (-3, 3.64, 3.74),
-    (-1.85, 4.22, 3.87),
-    (-0.85, 4.19, 3.66),
-    (0, 4, 3.63),
+    (-3.74, 3.1, 3.55),
+    (-3, 3.76, 3.74),
+    (-1.85, 4.12, 3.82),
+    (-0.85, 4.16, 3.75),
+    (0, 4.12, 3.7),
     (1.4, 4.23, 3.92),
     (2.15, 4.09, 3.83),
     (3, 3.76, 3.55),
@@ -39,11 +39,25 @@ TRUMP = (
 )
 
 
+@cache
 def section(profile, y):
-    for low, high in pairwise(profile):
+    """Cubic Hermite interpolation keeps the jaw and cheek normals continuous."""
+    for i, (low, high) in enumerate(pairwise(profile)):
         if y <= high[0]:
-            t = (y - low[0]) / (high[0] - low[0])
-            return low[1] * (1 - t) + high[1] * t, low[2] * (1 - t) + high[2] * t
+            prev = profile[max(0, i - 1)]
+            following = profile[min(len(profile) - 1, i + 2)]
+            dy = high[0] - low[0]
+            t = (y - low[0]) / dy
+            radii = []
+            for axis in (1, 2):
+                start = dy * (high[axis] - prev[axis]) / (high[0] - prev[0])
+                end = dy * (following[axis] - low[axis]) / (following[0] - low[0])
+                radii.append(
+                    low[axis]
+                    + t * t * (3 - 2 * t) * (high[axis] - low[axis])
+                    + t * (1 - t) * ((1 - t) * start - t * end)
+                )
+            return tuple(radii)
     return profile[-1][1:]
 
 
@@ -56,15 +70,15 @@ def relief(x, y, serene):
 
     brow = 0.9 if serene else 0.45 + x * 0.1
     return (
-        0.31 * bump(1.74, brow, 1.51, 0.48)
-        - 0.34 * bump(1.78, 0, 1.24, 0.53)
-        + 0.39 * bump(2.25, -1.1, 1.27, 0.87)
-        + 0.71 * bump(0, -0.25, 0.55, 1.44)
-        + (0.86 if serene else 1.33) * bump(0, -1.19, 0.61, 0.53)
-        + 0.46 * bump(0.63, -1.38, 0.35, 0.31)
+        0.24 * bump(1.74, brow, 1.61, 0.62)
+        - 0.22 * bump(1.78, 0, 1.34, 0.65)
+        + 0.34 * bump(2.25, -1.1, 1.5, 1.12)
+        + 0.67 * bump(0, -0.25, 0.64, 1.58)
+        + (0.75 if serene else 1.1) * bump(0, -1.19, 0.7, 0.65)
+        + 0.27 * bump(0.63, -1.38, 0.41, 0.4)
         + 0.33 * bump(0, -2.33, 1.72, 0.68)
-        + 0.35 * bump(0, -3.72, 1.52, 0.46)
-        - (0.05 if serene else 0.29) * bump(1.44 - 0.62 * (y + 2.15), -2.15, 0.2, 0.78)
+        + 0.28 * bump(0, -3.72, 1.61, 0.62)
+        - (0.03 if serene else 0.1) * bump(1.44 - 0.62 * (y + 2.15), -2.15, 0.34, 0.93)
     )
 
 
@@ -79,7 +93,7 @@ def surface(profile, x, y):
 def face(serene):
     profile = BUDDHA if serene else TRUMP
     bm = bmesh.new()
-    rows, cols = 56, 80
+    rows, cols = 84, 112
     previous = []
     for j in range(rows + 1):
         y = profile[0][0] + (profile[-1][0] - profile[0][0]) * j / rows
@@ -102,8 +116,29 @@ def face(serene):
 
 @cache
 def curve(name, points):
-    # Keep sculpt coordinates in the same range as the other glass meshes.
+    # Round the bends in the lips, hair and robe folds before lofting.
+    for _ in range(2):
+        rounded = [points[0]]
+        for a, b in pairwise(points):
+            for t in (0.25, 0.75):
+                rounded.append(tuple(x + (y - x) * t for x, y in zip(a, b)))
+        points = rounded + [points[-1]]
     return sweep(name, [tuple(v / 5 for v in p) for p in points])
+
+
+@cache
+def tailoring(shape):
+    """Rounded cross sections for the suit, with tapered lapels and jacket."""
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=24, radius=1)
+    for v in bm.verts:
+        x, y, z = (copysign(abs(c) ** 0.62, c) for c in v.co)
+        if shape == 'lapel':
+            x *= 0.65 + 0.45 * y
+        elif shape == 'jacket':
+            x *= 0.94 + 0.14 * y
+        v.co = (x, y, z)
+    return finish(shape.title(), bm, True)
 
 
 def stroke(r, name, color, points):
@@ -185,17 +220,6 @@ def features(r, serene):
                     (2.73, 0.79, 0.18),
                     (3.27, 0.47, 0.04),
                 ],
-            )
-            arc(
-                'Cheek fold',
-                'honey',
-                [(1, -1.36, 0.025), (1.28, -1.7, 0.075), (1.73, -2.35, 0.09), (1.99, -3, 0.01)],
-            )
-            arc('Brow crease', 'honey', [(0.3, 0.73, 0.02), (0.43, 1.17, 0.066), (0.75, 1.64, 0.008)])
-            arc(
-                'Forehead line',
-                'honey',
-                [(0.15, 1.96, 0.025), (0.93, 1.88, 0.049), (1.67, 1.94, 0.046), (2.47, 1.93, 0.009)],
             )
         arc('Nostril', 'umber', [(0.29, -1.58, 0.025), (0.54, -1.52, 0.09), (0.76, -1.56, 0.035)])
         corner = -2.02 if serene else -2.76
@@ -313,7 +337,7 @@ def buddha(r, f):
                     (x, y, z),
                     (1.79,) * 3,
                     'cobalt' if (row + k) % 2 else 'ink',
-                    'bead',
+                    'orb',
                 )
         put((0, 5.98, -0.34), (3.57, 3.28, 3.28), 'cobalt')
         put((0, 5.52, -0.34), (3.68, 0.76, 3.44), 'gold', 'bead')
@@ -377,18 +401,19 @@ def trump(r, f):
     if r.stone:
         return stone.statesman(r, f)
     put, limb = r.put, r.limb
+    rounded = tailoring('rounded')
     high = f in (2, 5)
-    put((0, -3, 0), (11.35, 9.3, 6.8), 'cobalt', 'armor')
+    put((0, -3, 0), (11.35, 9.3, 6.8), 'cobalt', tailoring('jacket'))
     put((0, 1.07, 0.52), (4.77, 5.16, 5.42), 'peach')
-    put((0, -0.95, 3.52), (5.9, 3.64, 1.1), 'ice', 'blade')
+    put((0, -0.95, 3.52), (5.9, 3.64, 1.1), 'ice', tailoring('lapel'))
     for s in SIDES:
-        put((s * 2.5, -1.72, 3.61), (2.28, 6.3, 0.83), 'sky', 'blade', roll(-s * 0.43))
-        put((s * 3.51, -0.54, 3.61), (2.12, 3.08, 0.97), 'cobalt', 'blade', roll(-s * 0.91))
-        put((s * 1.41, -0.01, 4), (1.9, 2.23, 0.69), 'ice', 'blade', roll(s * 0.31))
-    put((0, -2.95, 4.04), (1.43, 5.03, 0.86), 'ruby', 'armor', roll(pi))
-    put((0, -0.51, 4.16), (1.7, 1.53, 1.03), 'ruby', 'armor')
-    put((0, -6, 3.23), (10.1, 0.75, 0.91), 'ink', 'slab')
-    put((0, -6, 3.69), (1.76, 0.91, 0.39), 'gold', 'slab')
+        put((s * 2.5, -1.72, 3.35), (2.28, 6.3, 0.83), 'sky', tailoring('lapel'), roll(-s * 0.43))
+        put((s * 3.51, -0.54, 3.42), (2.12, 3.08, 0.97), 'cobalt', tailoring('lapel'), roll(-s * 0.91))
+        put((s * 1.41, -0.01, 4), (1.9, 2.23, 0.69), 'ice', tailoring('lapel'), roll(s * 0.31))
+    put((0, -2.95, 4.04), (1.43, 5.03, 0.86), 'ruby', rounded, roll(pi))
+    put((0, -0.51, 4.16), (1.7, 1.53, 1.03), 'ruby', rounded)
+    put((0, -6, 3.23), (8.39, 0.75, 0.91), 'ink', rounded)
+    put((0, -6, 3.69), (1.76, 0.91, 0.39), 'gold', rounded)
     with r.joint((-0.35 if f in (1, 2) else 0.35, 6.28 if high else 5.58, 0.75), yaw(0.11)):
         features(r, False)
         coiffure(r)
@@ -396,20 +421,22 @@ def trump(r, f):
         kick = (s < 0 and f == 2) or (s > 0 and f == 5)
         toe = (s * 6.8, -8.65, 1) if kick else (s * 3.45, -11, 0)
         knee = (s * 5.75, -7.63, 1.48) if kick else (s * 3.2, -8.6, 0.18)
-        limb((s * 2.6, -6, 0), knee, 3.65, 'cobalt', 'slab')
-        limb(knee, toe, 3.4, 'cobalt', 'slab')
-        put(toe, (4.65, 1.73, 5), 'ink', 'slab')
+        limb((s * 2.6, -6, 0), knee, 3.65, 'cobalt', rounded)
+        limb(knee, toe, 3.4, 'cobalt', rounded)
+        put((toe[0], toe[1] - 0.59, toe[2] + 0.52), (4.65, 2.22, 5.39), 'ink', rounded)
         lift = ([0, 2, 4, 0, 0, 4] if s < 0 else [0, 0, 4, 0, 2, 4])[f]
         grip = (s * 9.25, lift - 0.5, 1)
         elbow = (s * 6.85, lift * 0.25 - 1.88, 0.3)
-        limb((s * 4.21, -0.22, 0), elbow, 3.09, 'cobalt', 'slab')
-        limb(elbow, grip, 2.58, 'cobalt', 'slab')
-        limb((s * 8.43, lift * 0.76 - 0.9, 0.83), grip, 2.05, 'ice', 'slab')
+        limb((s * 4.21, -0.22, 0), elbow, 3.09, 'cobalt', rounded)
+        limb(elbow, grip, 2.58, 'cobalt', rounded)
+        limb((s * 8.43, lift * 0.76 - 0.9, 0.83), grip, 2.05, 'ice', rounded)
         r.ball(grip, 2.25, 'peach')
         for j in range(3):
             put((grip[0], grip[1] + j * 0.51 - 0.52, 2.06), (1.47, 0.58, 0.75), 'peach', 'bead')
         with r.joint(grip, yaw(-s * 0.16)):
-            put((0, 3.6, 0), (0.51, 8, 0.51), 'ice', 'slab')
-            for j in range(5):
-                put((s * 2.48, 7 - j * 0.84, 0), (5.4, 0.91, 0.58), 'ice' if j % 2 else 'ruby', 'slab')
-            put((s * 1.12, 6.2, 0.32), (2.45, 2.49, 0.48), 'cobalt', 'slab')
+            # A single flag with raised bands avoids coplanar stripe edges.
+            put((0, 3.6, 0), (0.51, 8, 0.51), 'ice', rounded)
+            put((s * 2.58, 5.32, 0), (5.36, 4.28, 0.58), 'ruby', rounded)
+            for j in (1, 3):
+                put((s * 2.58, 7 - j * 0.84, 0.27), (5.21, 0.86, 0.19), 'ice', rounded)
+            put((s * 1.15, 6.08, 0.39), (2.28, 2.45, 0.33), 'cobalt', rounded)

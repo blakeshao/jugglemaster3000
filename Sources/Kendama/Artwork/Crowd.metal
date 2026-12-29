@@ -133,6 +133,25 @@ float4 crystal(float3 n, float3 tint, float light, float3 model) {
     float3 specular = mix(ice, float3(1.), .6 + .4*shine);
     return float4(mix(saturate(color)*body, specular, reflection), alpha);
 }
+// Smooth cast glass for the two portraits. Broad reflections follow the
+// sculpted surfaces without adding triangular cuts across facial features.
+float4 polishedGlass(float3 n, float3 tint, float light) {
+    float z = saturate(n.z);
+    float3 pigment = saturate(mix(float3(max(tint.r, max(tint.g,tint.b))), tint, 1.12));
+    float diffuse = .68 + .29 * saturate(dot(n,key)) + .11 * light;
+    float3 color = pigment * diffuse;
+    float pool = smoothstep(.16,.86,-n.y) * z;
+    color = mix(color, mix(pigment, float3(1.), .64), pool);
+    float3 reflection = reflect(float3(0,0,-1),n);
+    float spot = saturate(dot(n, normalize(float3(-.32,.52,.81))));
+    float sheen = pow(spot, 15.) * .34 + pow(spot, 68.) * .72;
+    float strip = smoothstep(.83,.99,dot(reflection, normalize(float3(.85,-.15,.51))));
+    float rim = exp2(-72. * (z-.38) * (z-.38));
+    float shine = saturate(sheen + .49*strip + .48*rim);
+    float body = .84 + .14 * (1.-smoothstep(.2,.58,z));
+    return float4(mix(saturate(color)*body, float3(1.), shine), mix(body, 1., shine));
+}
+
 fragment float4 material(Surface s [[stage_in]], depth2d<float> shadow [[texture(0)]]) {
     float3 n = normalize(s.normal);
     constexpr sampler cmp(coord::normalized, address::clamp_to_edge, filter::linear, compare_func::less_equal);
@@ -142,6 +161,7 @@ fragment float4 material(Surface s [[stage_in]], depth2d<float> shadow [[texture
         float2 offset = (float2(i & 1, i >> 1)-.5)*1.6 / float(shadow.get_width());
         lit += .25 * shadow.sample_compare(cmp, uv+offset, s.shadow.z-.0014);
     }
+    if (s.color.a > 1.5) return polishedGlass(n,s.color.rgb,lit);
     if (s.color.a > .5) return crystal(n,s.color.rgb,lit,s.model);
     return float4(concrete(s.local,s.model,n,s.color.rgb,lit),1.);
 }

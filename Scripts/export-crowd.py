@@ -24,14 +24,17 @@ def geometry(mesh):
     return pack('<II', len(vertices), len(indices)) + b''.join(vertices) + pack(f'<{len(indices)}H', *indices)
 
 
-def instance(obj, style):
+def instance(obj, root):
     mat = obj.active_material
     color = [c ** (1 / 2.2) for c in mat.diffuse_color[:3]]
-    if style == 2:
+    # The fourth color component selects the finish in Crowd.metal.
+    finish = 2 if root['role'] in (90, 91) else 1
+    if root['style'] == 2:
+        finish = 0
         assert color[0] == color[1] == color[2], f'Non-grey stone on {obj.name}'
     # Read local transforms so gallery layout and scale never enter the game.
     pos, q, scale = obj.matrix_local.decompose()
-    return pack('<16f', *pos, 0, *scale, 0, q.x, q.y, q.z, q.w, *color, float(style == 1))
+    return pack('<16f', *pos, 0, *scale, 0, q.x, q.y, q.z, q.w, *color, finish)
 
 
 def export():
@@ -50,7 +53,7 @@ def export():
             for obj in pieces:
                 if obj.scale.length_squared > 0:
                     index = meshes.setdefault(obj.data, (len(meshes), obj))[0]
-                    batches[index].append(instance(obj, root['style']))
+                    batches[index].append(instance(obj, root))
             assert batches, root.name
             poses[key] = batches
     path = Path(__file__).resolve().parents[1] / 'Sources/Kendama/Artwork/Crowd.mesh'

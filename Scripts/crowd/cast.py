@@ -68,7 +68,9 @@ def person(r, role, f):
     lean = 1.46 if fallen else (0.1 if v < 3 else -0.1) * lift
     r.turn = roll(lean)
     r.origin.y = -4 if fallen else 0
-    if stone or kick or split:
+    # Aero cheerleaders keep the continuous bell-shaped body through jumps.
+    legs = stone or (kick and not cheer)
+    if legs:
         for s in SIDES:
             extended = split or (s > 0 and kick)
             foot = (s * 7, hip + lift, 2.5) if extended else (s * 1.85, hip - 1.6, 0.3)
@@ -81,7 +83,7 @@ def person(r, role, f):
                 continue
             limb((s * 1.6, hip + 1.7, 0), foot, 2.25, coat)
             put(foot, (2.7, 1.55, 3.3), 'ink', 'paw')
-    bottom = hip if stone or kick or split else hip - 2.1
+    bottom = hip if legs else hip - 2.1
     top = head - (3.35 if stone else 2.6)
     if stone:
         concrete.torso(r, role, bottom, top)
