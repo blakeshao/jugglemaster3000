@@ -35,3 +35,17 @@ Serve the contents of `build/site/` at that address. The script packages
 `build/Kendama.app` as `Kendama.zip` and points the install command and
 installer at the same site. Visitors can download the app without GitHub
 access. Rebuild the site when the address or the app changes.
+
+## Deploying to blakeshao.xyz/jugglemaster3000
+
+The site is its own Vercel project, `kendama`. The personal site's
+`vercel.json` redirects `/jugglemaster3000` to `/jugglemaster3000/` and
+rewrites `/jugglemaster3000/*` to that project. Vercel can't build the macOS
+app, so deploys run from a Mac.
+
+```sh
+UNIVERSAL=1 ./Scripts/build-app.sh
+./Scripts/deploy-site.sh
+```
+
+The trailing slash matters: the page uses relative asset paths.
