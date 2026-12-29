@@ -10,6 +10,10 @@ struct DotGrid {
         rows = Array(repeating: Array(repeating: ".", count: width), count: height)
     }
 
+    init(_ canvas: (width: Int, height: Int)) {
+        self.init(canvas.width, canvas.height)
+    }
+
     mutating func stamp(_ art: String, _ x: Int, _ y: Int, mirror: Bool = false) {
         let lines = art.split(separator: "\n")
         let width = mirror ? lines.map(\.count).max() ?? 0 : 0
@@ -132,10 +136,11 @@ enum Spectator: Int, CaseIterable {
     }
 
     private static let colors: [Character: CGColor] = [
-        "K": 0x35365b, "N": 0x6069b8, "B": 0x448aff, "A": 0xa8c3e8, "C": 0x67f5ff,
-        "W": 0xfffbea, "S": 0xffd5a5, "P": 0xff83ae, "R": 0xff414f, "O": 0xff9436,
-        "Y": 0xffec54, "T": 0x00b691, "G": 0x85f776, "L": 0xbf91ff, "H": 0x964537,
-        "D": 0x132344, "M": 0x83af66, "F": 0x35563d, "U": 0x366aa8, "Z": 0xffb35b, "J": 0xc78d51, "V": 0xe2fdab, "X": 0xff3199
+        "K": 0x5653a6, "N": 0x838bff, "B": 0x45b4ff, "A": 0xbfe3ff, "C": 0x80ffff,
+        "W": 0xfffefe, "S": 0xffdeaf, "P": 0xff9bcd, "R": 0xff5868, "O": 0xffa33e,
+        "Y": 0xfff66a, "T": 0x14e7b6, "G": 0x96ff78, "L": 0xd2a3ff, "H": 0xd56645,
+        "D": 0x364e9e, "M": 0xa2df72, "F": 0x32956a, "U": 0x4892ed, "Z": 0xffc769,
+        "J": 0xeea95d, "V": 0xedffb2, "X": 0xff53b3
     ].mapValues { rgb in
         CGColor(srgbRed: CGFloat(rgb >> 16) / 255, green: CGFloat(rgb >> 8 & 255) / 255,
                 blue: CGFloat(rgb & 255) / 255, alpha: 1)
@@ -166,39 +171,42 @@ enum Spectator: Int, CaseIterable {
         return colors
     }
 
-    /// Rasterize at the final dot size to keep the rims sharp at 2×.
-    func image(variant: Int, frame: Int) -> CGImage {
-        let pitch = isSpirit ? 10 : (self == .samurai ? 6 : 5)
-        return Self.render(sprite(variant, frame).rows, colors: palette(variant), pitch: pitch, outline: !isSpirit)
+    // All styles share the same bounds, anchor points and animation clock.
+    var pitch: Int { isSpirit ? 10 : (self == .samurai ? 6 : 5) }
+
+    func canvas(_ variant: Int = 0) -> (width: Int, height: Int) {
+        switch self {
+        case .dog: return (19, 15)
+        case .pupil: return (23, 19)
+        case .salaryman: return (31, 25)
+        case .cheerleader: return (24, 22)
+        case .geisha: return (24, 21)
+        case .samurai: return (29, 22)
+        case .mecha: return variant == 0 ? (43, 37) : (41, 36)
+        case .angel: return (27, 21)
+        case .buddha: return (29, 28)
+        case .trump: return (31, 27)
+        case .dragon: return (131, Self.orbitRows)
+        }
     }
 
-    static func render(_ rows: [[Character]], colors: [Character: CGColor] = colors, pitch: Int = 5,
-                       outline: Bool = false) -> CGImage {
+    func image(variant: Int, frame: Int, style: CrowdStyle) -> CGImage {
+        switch style {
+        case .dots: return Self.render(sprite(variant, frame).rows, colors: palette(variant), pitch: pitch)
+        case .pixel: return CrowdArt(role: self, variant: variant).image(frame)
+        case .aero, .blocks: return CrowdModel(role: self, variant: variant, style: style).image(frame: frame)
+        }
+    }
+
+    static func render(_ rows: [[Character]], colors: [Character: CGColor] = colors, pitch: Int = 5) -> CGImage {
         let width = rows.map(\.count).max()! * pitch
         let height = rows.count * pitch
-        let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                            space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        let inset = CGFloat(pitch) * 0.064
-        let rim = CGColor(gray: 0.04, alpha: 0.88)
-        // Keep the row behind from showing through the gaps between dots.
-        if outline {
-            ctx.setFillColor(rim)
-            let padding = CGFloat(pitch) * 0.55
-            for (y, row) in rows.enumerated() {
-                for x in row.indices where row[x] != "." {
-                    let box = CGRect(x: pitch * x, y: height - pitch * (y + 1), width: pitch, height: pitch)
-                    ctx.fillEllipse(in: box.insetBy(dx: -padding, dy: -padding))
-                }
-            }
-        }
+        let ctx = CrowdArt.context(width: width, height: height)
         for (y, row) in rows.enumerated() {
             for (x, lamp) in row.enumerated() where lamp != "." {
                 let box = CGRect(x: pitch * x, y: height - pitch * (y + 1), width: pitch, height: pitch)
-                ctx.setFillColor(rim)
-                ctx.fillEllipse(in: box)
                 ctx.setFillColor(colors[lamp]!)
-                ctx.fillEllipse(in: box.insetBy(dx: inset, dy: inset))
+                ctx.fillEllipse(in: box)
             }
         }
         return ctx.makeImage()!
@@ -207,7 +215,7 @@ enum Spectator: Int, CaseIterable {
     func sprite(_ variant: Int, _ f: Int) -> DotGrid {
         switch self {
         case .dog:
-            var art = DotGrid(19, 15)
+            var art = DotGrid(canvas())
             if f >= 5 { return Self.dogTrick(f) }
             let low = f == 2 ? 2 : 0
             art.stamp("""
@@ -234,7 +242,7 @@ enum Spectator: Int, CaseIterable {
         case .salaryman: return Self.salaryman(variant, f)
 
         case .cheerleader:
-            var art = DotGrid(24, 22)
+            var art = DotGrid(canvas())
             let crouch = f == 1
             let top = crouch ? 6 : 3
             art.stamp("""
@@ -282,7 +290,7 @@ enum Spectator: Int, CaseIterable {
             return art
 
         case .geisha:
-            var art = DotGrid(24, 21)
+            var art = DotGrid(canvas())
             let back = f == 4
             art.stamp("""
             ...NNNN...
@@ -317,7 +325,7 @@ enum Spectator: Int, CaseIterable {
             return art
 
         case .samurai:
-            var art = DotGrid(29, 22)
+            var art = DotGrid(canvas())
             let y = [2,3,0,1,3,3][f]
             art.stamp("""
             ...Y.........Y...
@@ -352,7 +360,7 @@ enum Spectator: Int, CaseIterable {
 
         case .mecha: return variant == 0 ? winged(f) : armored(f)
         case .angel:
-            var art = DotGrid(27, 21)
+            var art = DotGrid(canvas())
             let wing = ["..WWWW\n...AWWWW\n....WWWW\n.....AWW\n......WW",
                         "WW\nAWWW\n.WWWW\n..AWWW\n...WWWW\n.....AWW",
                         "WWWWWWWW\n.AWWWWWW\n..WWWWWW\n....AWWW",
@@ -383,7 +391,7 @@ enum Spectator: Int, CaseIterable {
             return art
 
         case .buddha:
-            var art = DotGrid(29, 28)
+            var art = DotGrid(canvas())
             let halo: Character = f >= 3 ? "W" : "Y"
             for i in 0..<40 {
                 let angle = Double(i) * .pi / 20
@@ -429,7 +437,7 @@ enum Spectator: Int, CaseIterable {
 
         case .trump:
             // The blue suit, blocky swept hair and paired flags from the reference.
-            var art = DotGrid(31, 27)
+            var art = DotGrid(canvas())
             let high = f == 2 || f == 5
             let x = f == 1 || f == 2 ? 9 : 10
             art.stamp("""
@@ -477,11 +485,10 @@ enum Spectator: Int, CaseIterable {
     /// Follow a horizontal circle viewed from below. Each part of the
     /// dragon trails the head by a little more of the orbit. Near scales
     /// are larger than those on the far side.
-    private func dragon(_ frame: Int) -> DotGrid {
+    static func orbit(_ frame: Int) -> (_ segment: Int) -> (x: Int, y: Int, depth: Double) {
         // Carry the orbit past both cups, with room at either end for fire.
         let radius = 41
-        let center = radius + 24
-        var art = DotGrid(2 * center + 1, Self.orbitRows)
+        let center = Spectator.dragon.canvas().width / 2
         let halfOrbit = Self.orbitFrames / 2
         let phase = (0.75 + Double(frame) / Double(halfOrbit)) * .pi
         func path(_ segment: Int) -> (x: Int, y: Int, depth: Double) {
@@ -490,6 +497,13 @@ enum Spectator: Int, CaseIterable {
             let ripple = 3 * sin(angle * 6 - phase * 2)
             return (center + Int((Double(radius) * cos(angle)).rounded()), 30 + Int((15 * depth + ripple).rounded()), depth)
         }
+        return path
+    }
+
+    private func dragon(_ frame: Int) -> DotGrid {
+        var art = DotGrid(canvas())
+        let halfOrbit = Self.orbitFrames / 2
+        let path = Self.orbit(frame)
         let tail = path(98)
         art.stamp("""
         .......R

@@ -486,7 +486,7 @@ extension KendamaWorld {
         // Freeze the launch plane and available lift before any wrist turns.
         let reach: Double
         if grabbed == .ball {
-            reach = -KenDesign.baseCupCenterY * 0.001
+            reach = -baseCupCenter * 0.001
             tricks.arcBase = (swap == nil ? ballCenter : armPos) + Vec2(0, reach)
             if swap == nil, seatedOnSpike, ken.rot.c < -0.95 {
                 tricks.spikeRelease = ken.angle
@@ -715,8 +715,12 @@ extension KendamaWorld {
         return landing.from + atan2(sin(delta), cos(delta)) * ease((u - start) / (0.88 - start))
     }
 
+    private var baseCupCenter: Double {
+        cupPhysics == .cross ? KenDesign.crossBaseCenter : KenDesign.baseCupCenterY
+    }
+
     private var baseSeat: Vec2 {
-        Vec2(0, KenDesign.baseCupCenterY + KenDesign.cupRadius - BallDesign.radius) * 0.001
+        Vec2(0, baseCupCenter + KenDesign.cupRadius - BallDesign.radius) * 0.001
     }
 
     // Local landing point on a square ken, in metres.
@@ -725,7 +729,8 @@ extension KendamaWorld {
             // Rest the hole on the upper lip of the selected cup, with
             // the solid side of the ball against the taper of the spike.
             let side = left ? -1.0 : 1.0
-            let lip = KenDesign.saradoRadius(side * KenDesign.saradoHalfLength)
+            let lip = cupPhysics == .cross ? KenDesign.crossProfile.value(KenDesign.crossHalfLength)
+                                          : KenDesign.saradoRadius(side * KenDesign.saradoHalfLength)
             let height = lip - BallDesign.bevelY
             let offset = KenDesign.spindleRadius(height) + BallDesign.radius
             return Vec2(side * offset, height) * 0.001
@@ -733,7 +738,8 @@ extension KendamaWorld {
         if aimingAtRim {
             // Let the rim enter the bevel far enough for the lip to take
             // the load. The contact solver stops the ball at the surface.
-            return Vec2(face == 1 ? -41 : 41, KenDesign.baseY) * 0.001
+            let offset = cupPhysics == .cross ? 39.0 : 41.0
+            return Vec2(face == 1 ? -offset : offset, KenDesign.baseY) * 0.001
         }
         return seat(for: face)
     }
@@ -743,11 +749,13 @@ extension KendamaWorld {
         switch face {
         case 1:
             if grabbed == .ken, let edge = cupPhysics.box { return edge.seat }
-            return Vec2(KenDesign.bigCupCenterX + gap, 0) * 0.001
+            let center = cupPhysics == .cross ? -KenDesign.crossCupCenter : KenDesign.bigCupCenterX
+            return Vec2(center + gap, 0) * 0.001
         case 2: return baseSeat
         case 3:
             if grabbed == .ken, let box = cupPhysics.box { return Vec2(-box.seat.x, box.seat.y) }
-            return Vec2(KenDesign.smallCupCenterX - gap, 0) * 0.001
+            let center = cupPhysics == .cross ? KenDesign.crossCupCenter : KenDesign.smallCupCenterX
+            return Vec2(center - gap, 0) * 0.001
         default: return Vec2(0, KenDesign.tipY - BallDesign.bottomY) * 0.001
         }
     }

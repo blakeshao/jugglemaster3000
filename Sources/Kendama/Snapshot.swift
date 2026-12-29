@@ -74,7 +74,7 @@ enum Snapshot {
                 if skin.material == .steel {
                     // The gradual flare is already wider than the neck here.
                     precondition(scene.hitTest(world.kenOrigin + Vec2(0.013, -0.094), in: world) == .ken)
-                } else if skin.material == .pebble {
+                } else if skin.material == .pebble || skin.cupPhysics == .cross {
                     let arm = world.kenOrigin + Vec2(0.028, 0)
                     precondition(scene.hitTest(arm, in: world) == .ken)
                     precondition(scene.hitTest(arm + Vec2(0, -0.016), in: world) == nil)

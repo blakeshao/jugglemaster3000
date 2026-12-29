@@ -1,7 +1,14 @@
 #!/bin/bash
 # Builds Kendama.app into ./build (no Xcode needed, only the Swift toolchain).
+#
+#   KENDAMA_VERSION=1.2  version shown in Finder (default 1.0)
+#   KENDAMA_BUILD=42     build number (default 1)
+#   UNIVERSAL=1          build for both Apple silicon and Intel Macs
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+VERSION="${KENDAMA_VERSION:-1.0}"
+BUILD_NUMBER="${KENDAMA_BUILD:-1}"
 
 swift build -c release --product Kendama
 BIN="$(swift build -c release --show-bin-path)/Kendama"
@@ -9,7 +16,17 @@ BIN="$(swift build -c release --show-bin-path)/Kendama"
 APP="build/Kendama.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/Kendama"
+if [[ "${UNIVERSAL:-0}" == 1 ]]; then
+  BINS=()
+  for arch in arm64 x86_64; do
+    triple="$arch-apple-macosx14.0"
+    swift build -c release --product Kendama --triple "$triple"
+    BINS+=("$(swift build -c release --triple "$triple" --show-bin-path)/Kendama")
+  done
+  lipo -create "${BINS[@]}" -output "$APP/Contents/MacOS/Kendama"
+else
+  cp "$BIN" "$APP/Contents/MacOS/Kendama"
+fi
 cp -R "Sources/Kendama/Artwork" "$APP/Contents/Resources/"
 
 # App icon, rendered by the app itself from the same meshes it draws on screen.
@@ -24,7 +41,7 @@ done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/Kendama.icns"
 rm -rf "$ICONSET"
 
-cat > "$APP/Contents/Info.plist" <<'PLIST'
+cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -35,8 +52,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleExecutable</key><string>Kendama</string>
   <key>CFBundleIconFile</key><string>Kendama</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$BUILD_NUMBER</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>

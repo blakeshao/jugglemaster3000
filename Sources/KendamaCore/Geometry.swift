@@ -63,6 +63,14 @@ public enum KenDesign {
         baseY - (cupRadius * cupRadius - baseCupRimR * baseCupRimR).squareRoot()
     }
 
+    // Straight beams and shallow dishes in Scripts/export-cross.py.
+    static let crossProfile = Profile([(0, 8), (29, 8), (32, 8.6), (34, 10), (36, 15), (40, 15)])
+    static let crossHalfLength = 40.0
+    static let crossRim = 14.0
+    private static let crossInset = (cupRadius * cupRadius - crossRim * crossRim).squareRoot()
+    static let crossCupCenter = crossHalfLength + crossInset
+    static let crossBaseCenter = baseY - crossInset
+
     /// The string leaves through the hole in the face of the sarado.
     public static let stringHole = (x: 0.0, y: 0.0)
     public static let massKg = 0.070
@@ -132,7 +140,7 @@ public struct KenGeometry: Sendable {
     public var aabbMin = Vec2.zero
     public var aabbMax = Vec2.zero
 
-    public static func make() -> KenGeometry {
+    public static func make(cross: Bool = false) -> KenGeometry {
         typealias D = KenDesign
         var g = KenGeometry()
 
@@ -175,11 +183,20 @@ public struct KenGeometry: Sendable {
 
         func local(_ xmm: Double, _ ymm: Double) -> Vec2 { (Vec2(xmm, ymm) - comMM) * 0.001 }
 
+        // Keep the same balance and wrist pivot across skins. Only the
+        // collision outline and cup seats change for the flat cross.
+        let L = cross ? D.crossHalfLength : D.saradoHalfLength
+        let bigRim = cross ? D.crossRim : D.bigCupRimR
+        let smallRim = cross ? D.crossRim : D.smallCupRimR
+        let baseRim = cross ? D.crossRim : D.baseCupRimR
+        func armRadius(_ x: Double) -> Double { cross ? D.crossProfile.value(abs(x)) : D.saradoRadius(x) }
+
         // ---- Spindle outline (right side bottom→top, rounded tip, left side top→bottom).
         var spindle: [Vec2] = []
         var yy = D.baseY
         while yy < D.tipCenterY - 1e-9 {
-            spindle.append(Vec2(D.spindleRadius(yy), yy))
+            let radius = cross && yy <= 17 ? D.crossProfile.value(L + D.baseY - yy) : D.spindleRadius(yy)
+            spindle.append(Vec2(radius, yy))
             yy += 1.0
         }
         spindle.append(Vec2(D.tipR, D.tipCenterY))
@@ -193,23 +210,23 @@ public struct KenGeometry: Sendable {
             spindle.append(Vec2(-spindle[i].x, spindle[i].y))
         }
         g.spindlePoly = spindle.map { local($0.x, $0.y) }
-        let hidden = D.saradoRadius(0) - 0.3
+        let hidden = armRadius(0) - 0.3
         for i in 0..<(spindle.count - 1) {
             let a = spindle[i], b = spindle[i + 1]
             if abs((a.y + b.y) / 2) < hidden { continue }  // buried inside the sarado
             g.segments.append(Segment(local(a.x, a.y), local(b.x, b.y)))
         }
         // Flat lip around the base cup.
-        let baseOuter = D.spindleRadius(D.baseY)
-        g.segments.append(Segment(local(baseOuter, D.baseY), local(D.baseCupRimR, D.baseY)))
-        g.segments.append(Segment(local(-baseOuter, D.baseY), local(-D.baseCupRimR, D.baseY)))
+        let baseOuter = spindle[0].x
+        g.segments.append(Segment(local(baseOuter, D.baseY), local(baseRim, D.baseY)))
+        g.segments.append(Segment(local(-baseOuter, D.baseY), local(-baseRim, D.baseY)))
 
         // ---- Sarado outline.
         g.spindleSegmentCount = g.segments.count
         var top: [Vec2] = []
-        var xx = -D.saradoHalfLength
-        while xx <= D.saradoHalfLength + 1e-9 {
-            top.append(Vec2(xx, D.saradoRadius(min(xx, D.saradoHalfLength))))
+        var xx = -L
+        while xx <= L + 1e-9 {
+            top.append(Vec2(xx, armRadius(min(xx, L))))
             xx += 1.0
         }
         for i in 0..<(top.count - 1) {
@@ -217,11 +234,10 @@ public struct KenGeometry: Sendable {
             g.segments.append(Segment(local(top[i].x, -top[i].y), local(top[i + 1].x, -top[i + 1].y)))
         }
         g.saradoPoly = top.map { local($0.x, $0.y) } + top.reversed().map { local($0.x, -$0.y) }
-        let L = D.saradoHalfLength
-        let bigOuter = D.saradoRadius(-L), smallOuter = D.saradoRadius(L)
+        let bigOuter = armRadius(-L), smallOuter = armRadius(L)
         for s in [1.0, -1.0] {
-            g.segments.append(Segment(local(-L, s * bigOuter), local(-L, s * D.bigCupRimR)))
-            g.segments.append(Segment(local(L, s * smallOuter), local(L, s * D.smallCupRimR)))
+            g.segments.append(Segment(local(-L, s * bigOuter), local(-L, s * bigRim)))
+            g.segments.append(Segment(local(L, s * smallOuter), local(L, s * smallRim)))
         }
 
         // ---- Cups.
@@ -230,9 +246,9 @@ public struct KenGeometry: Sendable {
                    cosHalfAngle: (D.cupRadius * D.cupRadius - rim * rim).squareRoot() / D.cupRadius)
         }
         g.arcs = [
-            arc(D.bigCupCenterX, 0, Vec2(1, 0), rim: D.bigCupRimR),
-            arc(D.smallCupCenterX, 0, Vec2(-1, 0), rim: D.smallCupRimR),
-            arc(0, D.baseCupCenterY, Vec2(0, 1), rim: D.baseCupRimR),
+            arc(cross ? -D.crossCupCenter : D.bigCupCenterX, 0, Vec2(1, 0), rim: bigRim),
+            arc(cross ? D.crossCupCenter : D.smallCupCenterX, 0, Vec2(-1, 0), rim: smallRim),
+            arc(0, cross ? D.crossBaseCenter : D.baseCupCenterY, Vec2(0, 1), rim: baseRim),
         ]
 
         // ---- Probes: the spike as a chain of circles, plus every sharp rim corner.
@@ -244,11 +260,11 @@ public struct KenGeometry: Sendable {
         let cornerR = 0.0003
         for s in [1.0, -1.0] {
             g.probes.append(Probe(p: local(-L, s * bigOuter), r: cornerR))
-            g.probes.append(Probe(p: local(-L, s * D.bigCupRimR), r: cornerR))
+            g.probes.append(Probe(p: local(-L, s * bigRim), r: cornerR))
             g.probes.append(Probe(p: local(L, s * smallOuter), r: cornerR))
-            g.probes.append(Probe(p: local(L, s * D.smallCupRimR), r: cornerR))
+            g.probes.append(Probe(p: local(L, s * smallRim), r: cornerR))
             g.probes.append(Probe(p: local(s * baseOuter, D.baseY), r: cornerR))
-            g.probes.append(Probe(p: local(s * D.baseCupRimR, D.baseY), r: cornerR))
+            g.probes.append(Probe(p: local(s * baseRim, D.baseY), r: cornerR))
         }
 
         g.hull = convexHull(g.spindlePoly + g.saradoPoly)

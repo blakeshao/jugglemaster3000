@@ -1,7 +1,7 @@
 import Foundation
 
 public enum CupPhysics: Sendable {
-    case standard, remote, macbook, jade
+    case standard, remote, macbook, jade, cross
 
     var box: BoxSet? {
         switch self {

@@ -96,6 +96,28 @@ final class SelfTest {
             settings.save(to: defaults)
             return Settings(defaults: defaults).skin == i
         })
+        let styles = c.menuProvider?().item(withTitle: "Crowd Style")?.submenu
+        check("the crowd menu previews each style and marks the active one",
+              styles?.items.map(\.title) == CrowdStyle.allCases.map(\.name)
+              && styles?.items.allSatisfy { $0.image != nil } == true
+              && styles?.items.filter { $0.state == .on }.map(\.tag) == [c.settings.crowdStyle.rawValue])
+        check("colored dots remain the default audience", settings.crowdStyle == .dots)
+        check("crowd styles persist independently of the toy finish", CrowdStyle.allCases.allSatisfy { style in
+            settings.crowdStyle = style
+            settings.save(to: defaults)
+            let saved = Settings(defaults: defaults)
+            return saved.crowdStyle == style && saved.skin == settings.skin
+        })
+        check("the shared synth hit is bundled", ImpactSound.accent != nil)
+        check("every skin has playable light and firm sounds for all three contacts", Skin.all.allSatisfy { skin in
+            ImpactEvent.Kind.allCases.allSatisfy { kind in
+                guard let sound = ImpactSound(skin.material, kind) else { return false }
+                return (sound.light + sound.firm).allSatisfy { buffer in
+                    let samples = UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength))
+                    return samples.contains { abs($0) > 0.01 } && samples.allSatisfy { abs($0) < 1 }
+                }
+            }
+        })
         check("the original white trail is the default",
               settings.trailColor.components == SIMD3<Float>(repeating: 1))
         check("presets round-trip through the macOS color picker",
@@ -112,8 +134,8 @@ final class SelfTest {
 
     private func checkMenuAndGuide() {
         guard let menu = c.menuProvider?() else { check("menu available", false); return }
-        let commands = ["Stand It Up Here", "Skin", "Trail Color", "Size", "Sound", "How to Play…", "Quit Kendama"]
-        check("the native menu exposes the seven player actions",
+        let commands = ["Stand It Up Here", "Skin", "Crowd Style", "Trail Color", "Size", "Sound", "Start Tutorial", "How to Play…", "Quit Kendama"]
+        check("the native menu exposes the player actions",
               menu.items.filter { !$0.isSeparatorItem }.map(\.title) == commands)
         check("the native menu marks the current size and sound setting",
               menu.item(withTitle: "Size")?.submenu?.items.filter { $0.state == .on }.map(\.tag) == [c.settings.size]
@@ -125,6 +147,47 @@ final class SelfTest {
             demo.advance(to: skill.end)
             check("guide lands \(skill.name)", demo.world.comboText == skill.landing, demo.world.comboText)
         }
+    }
+
+    private func checkTutorial() {
+        let t = Tutorial()
+        let hand = SkillDemo.startGrip
+        let world = KendamaWorld(minX: 0, maxX: 1.5, floorY: 0)
+        world.resetInHand(at: hand)
+        _ = t.update(world, hand: hand, now: 0)
+        check("lifting the toy teaches reset", t.step == .reset)
+        t.reset()
+
+        func practice(_ name: String) {
+            guard let skill = Skill.groups.flatMap(\.skills).first(where: { $0.name == name }) else {
+                check("tutorial skill exists", false, name)
+                return
+            }
+            // Use only the displayed keys and the mouse slide. The guide
+            // adds optional inputs for choosing a rim or softening a catch.
+            let cues = skill.cues.filter { t.step.keys.contains($0.input) || $0.input == .slideLeft || $0.input == .slideRight }
+            let demo = SkillDemo(Skill(name, skill.tip, cues))
+            while demo.frame < skill.end && !t.landed {
+                demo.advance(to: demo.frame + 1)
+                _ = t.update(demo.world, hand: hand, now: demo.world.time)
+            }
+            check("tutorial recognizes \(name)", t.landed && t.step.rawValue == name, demo.world.comboText)
+            let reset = t.update(demo.world, hand: hand, now: demo.world.time + 1.5)
+            check("tutorial advances after feedback for \(name)", name == "Juggle" ? t.finished && !reset : reset)
+        }
+        practice("Spike")
+        world.pop()
+        for _ in 0..<144 {
+            world.advance(dt: 1.0 / 120, hand: hand)
+            _ = t.update(world, hand: hand, now: world.time)
+        }
+        check("a plain spike cannot pass the flip lesson", !t.landed && t.step == .flip && t.needsReset)
+        t.reset()
+        practice("Ken Flip")
+        for name in ["Big Cup", "Small Cup", "Base Cup", "Yank Spike", "Bird · 极意", "Lighthouse", "Juggle"] {
+            practice(name)
+        }
+        check("the final juggle ends practice in hand", t.finished && t.step == .juggle)
     }
 
     private func checkBasics() {
@@ -218,6 +281,83 @@ final class SelfTest {
         check("each ten moves adds its spectators and the crowd caps at 100×", correct)
         check("the two portraits fade in together behind the robots",
               fade.first == 0 && fade.last == 0.5 && zip(fade, fade.dropFirst()).allSatisfy { $0 < $1 })
+        let seats = crowd.spectatorLayers
+        let bounds = seats.map(\.frame)
+        for style in [CrowdStyle.aero, .blocks, .pixel, .dots] {
+            let previous = seats.map { $0.contents as AnyObject }
+            crowd.style = style
+            let portraits = seats.dropFirst(sizes[8]).prefix(2)
+            check("\(style.name) applies the portrait fade only once",
+                  portraits.allSatisfy { $0.opacity == (style == .aero ? 1 : 0.5) })
+            check("switching to \(style.name) updates every seat in place",
+                  seats == crowd.spectatorLayers && bounds == seats.map(\.frame)
+                  && zip(seats, previous).allSatisfy { actor, old in
+                      actor.contents != nil && actor.contents as AnyObject !== old
+                      && (actor.shadowOpacity > 0) == (style == .dots)
+                      && (actor.magnificationFilter == .nearest) == (style == .pixel)
+                  })
+        }
+        for style in [CrowdStyle.aero, .blocks] {
+            let model = CrowdModel(role: .dog, variant: 0, style: style)
+            func silhouette(_ angle: Float) -> [Bool] {
+                let image = model.image(frame: 0, angle: angle)
+                let pixels = image.dataProvider!.data!
+                let bytes = CFDataGetBytePtr(pixels)!
+                return (0..<image.height).flatMap { y in
+                    (0..<image.width).map { x in bytes[y*image.bytesPerRow + 4*x + 3] >= 128 }
+                }
+            }
+            let front = silhouette(0)
+            let side = silhouette(.pi / 2)
+            check("\(style.name) projects a different silhouette when the model turns",
+                  front.contains(true) && side.contains(true) && front != side)
+        }
+        // Exercise the exported pose keys, including the firing cels played
+        // outside the ordinary robot cycle. Check the final shaded pixels.
+        func validPose(_ image: CGImage, stone: Bool) -> Bool {
+            let pixels = image.dataProvider!.data!
+            let bytes = CFDataGetBytePtr(pixels)!
+            var visible = 0, body = 0, colorful = 0
+            var peak: UInt8 = 0
+            for y in 0..<image.height {
+                for x in 0..<image.width {
+                    let i = y * image.bytesPerRow + 4 * x
+                    let alpha = bytes[i + 3]
+                    if alpha == 0 { continue }
+                    visible += 1
+                    if stone {
+                        guard bytes[i] == bytes[i + 1], bytes[i] == bytes[i + 2] else { return false }
+                        peak = max(peak, alpha)
+                    } else {
+                        let r = bytes[i], g = bytes[i + 1], b = bytes[i + 2]
+                        let high = max(r, g, b), low = min(r, g, b)
+                        guard high <= alpha else { return false }
+                        if (210...222).contains(alpha) { body += 1 }
+                        if high - low > 85 { colorful += 1 }
+                        peak = max(peak, low)
+                    }
+                }
+            }
+            if stone { return peak == 255 }
+            // Allow for antialiasing and different proportions of white armor.
+            // Check the 84% base opacity, strong color and bright reflections.
+            return body * 3 >= visible && colorful * 6 >= visible && peak >= 192
+        }
+        for style in [CrowdStyle.aero, .blocks] {
+            let valid = Spectator.allCases.allSatisfy { role in
+                let tier = role.milestone / 10
+                let count = role.isSpirit ? 1 : sizes[tier] - sizes[tier - 1]
+                return (0..<count).allSatisfy { variant in
+                    var frames = Set(role.cycle(variant).map(\.cel))
+                    if role == .mecha { frames.formUnion([5, 6]) }
+                    return frames.allSatisfy { frame in
+                        let image = role.image(variant: variant, frame: frame, style: style)
+                        return validPose(image, stone: style == .blocks)
+                    }
+                }
+            }
+            check("all \(style.name) Blender poses render with the expected opacity and palette", valid)
+        }
         let animated = Spectator.allCases.allSatisfy { role in
             let tier = role.milestone / 10
             let count = role.isSpirit ? 1 : sizes[tier] - sizes[tier - 1]
@@ -723,6 +863,7 @@ final class SelfTest {
         c.setSkin(Skin.all.firstIndex { $0.material == .concrete }!, persist: false)
         checkAppearance()
         checkMenuAndGuide()
+        checkTutorial()
         checkComboLabel()
         checkComboCrowd()
         checkComboTrails()
@@ -752,6 +893,55 @@ final class SelfTest {
         var stableCanvas = false
         var minShake: CGFloat = 0
         var maxShake: CGFloat = 0
+
+        let card = c.playfield.sublayers?.compactMap { $0 as? TutorialCard }.first
+        let originalSkin = c.settings.skin
+        let remote = Skin.all.firstIndex { $0.material == .remote }!
+        c.setSkin(remote, persist: false)
+        if let menu = c.menuProvider?(), let start = menu.item(withTitle: "Start Tutorial") {
+            menu.performActionForItem(at: menu.index(of: start))
+        }
+        at(0.4) { [self] in
+            check("menu starts the live tutorial", c.tutorial?.step == .lift && card?.isHidden == false)
+            check("practice uses real cups without changing the selected skin",
+                  c.settings.skin == remote && w.cupPhysics == .standard)
+            check("menu offers restart and exit during practice",
+                  c.menuProvider?().item(withTitle: "Restart Tutorial") != nil
+                  && c.menuProvider?().item(withTitle: "End Tutorial") != nil)
+            guard let card else { return }
+            let skip = c.panel.convertPoint(toScreen: CGPoint(x: card.frame.maxX - 35, y: card.frame.maxY - 20))
+            c.pointerOverride = skip
+            send(.leftMouseDown, at: skip)
+            send(.leftMouseUp, at: skip)
+            check("Skip closes the card without picking up", c.tutorial == nil && card.isHidden && !c.holding)
+            check("leaving practice restores the selected skin", w.cupPhysics == .remote)
+            c.setSkin(originalSkin, persist: false)
+            c.startTutorial()
+        }
+        at(0.4) { [self] in
+            grip = screenPoint(w.kenDesignPoint(0, -60))
+            c.pointerOverride = grip
+            send(.leftMouseDown, at: grip)
+            send(.leftMouseUp, at: grip)
+            c.pointerOverride = CGPoint(x: frame.midX, y: frame.midY)
+        }
+        at(0.4) { [self] in
+            check("replaying starts at pickup and follows the hand", c.tutorial?.step == .reset)
+            key("r")
+            key("\r")
+            check("R advances and Return skips one step", c.tutorial?.step == .flip)
+            key("w")
+            let pop = c.tutorial?.prompt(w, charge: c.popCharge, hand: .zero, now: CACurrentMediaTime() + 0.2)
+            check("a held W lights the first key", pop?.keys == [.pop, .flip] && pop?.active == 0)
+            key("w", up: true)
+            key(" ")
+            let flip = c.tutorial?.prompt(w, charge: c.popCharge, hand: .zero, now: CACurrentMediaTime())
+            check("a Space tap lights the second key", flip?.completed == 2 && flip?.active == 1)
+            key("\u{1b}")
+            check("Escape ends practice without dropping", c.tutorial == nil && c.holding && card?.isHidden == true)
+            c.standUp()
+            c.pointerOverride = away
+        }
 
         at(3.0) { [self] in
             print("— at rest")

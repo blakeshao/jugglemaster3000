@@ -2,6 +2,23 @@ import AppKit
 import KendamaCore
 import QuartzCore
 
+enum MeterStyle {
+    static let kleinBlue = NSColor(srgbRed: 0, green: 47 / 255, blue: 167 / 255, alpha: 1) // #002FA7
+
+    static func apply(to layer: CALayer) {
+        layer.cornerRadius = 19
+        layer.cornerCurve = .continuous
+        let opaque = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        layer.backgroundColor = NSColor(white: 0.99, alpha: opaque ? 1 : 0.92).cgColor
+        layer.borderColor = NSColor(white: 1, alpha: 0.85).cgColor
+        layer.borderWidth = 1
+        layer.shadowColor = NSColor.black.cgColor
+        layer.shadowOpacity = 0.16
+        layer.shadowOffset = CGSize(width: 0, height: -3)
+        layer.shadowRadius = 10
+    }
+}
+
 /// A non-interactive timing strip beside the hand, while charging or popping.
 final class TrickMeter: CALayer {
     let comboLabel = ComboLabel()
@@ -14,64 +31,57 @@ final class TrickMeter: CALayer {
     private let marker = CALayer()
     private let label = CATextLayer()
     private let landingHint = CATextLayer()
+    private var practiceSide: CGFloat = 1
     private let trackWidth: CGFloat = 124
     private let inset: CGFloat = 16
     private let trackY: CGFloat = 11
+    private let thickness: CGFloat = 2
 
     override init() {
         super.init()
         bounds = CGRect(x: 0, y: 0, width: trackWidth + 2 * inset, height: 58)
-        cornerRadius = 19
-        cornerCurve = .continuous
-        let opaque = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
-        backgroundColor = NSColor(white: 0.99, alpha: opaque ? 1 : 0.92).cgColor
-        borderColor = NSColor(white: 1, alpha: 0.85).cgColor
-        borderWidth = 1
-        shadowColor = NSColor.black.cgColor
-        shadowOpacity = 0.16
-        shadowOffset = CGSize(width: 0, height: -3)
-        shadowRadius = 10
-        label.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        MeterStyle.apply(to: self)
+        label.font = Satoshi.font(12, .bold)
         label.fontSize = 12
         label.foregroundColor = NSColor(white: 0.12, alpha: 1).cgColor
         label.alignmentMode = .center
         addSublayer(label)
         landingHint.frame = CGRect(x: 0, y: 18, width: bounds.width, height: 15)
-        landingHint.font = NSFont.systemFont(ofSize: 11, weight: .medium)
+        landingHint.font = Satoshi.font(11, .medium)
         landingHint.fontSize = 11
         landingHint.alignmentMode = .center
         landingHint.foregroundColor = NSColor(white: 0.34, alpha: 1).cgColor
         addSublayer(landingHint)
         windows.frame = bounds
         addSublayer(windows)
-        chargeBar.cornerRadius = 2
+        chargeBar.cornerRadius = thickness / 2
         addSublayer(chargeBar)
         func segment(_ bar: CALayer, _ start: CGFloat, _ end: CGFloat, _ color: NSColor) {
             bar.backgroundColor = color.cgColor
-            bar.frame = CGRect(x: inset + start * trackWidth, y: trackY, width: (end - start) * trackWidth, height: 4)
-            bar.cornerRadius = 2
+            bar.frame = CGRect(x: inset + start * trackWidth, y: trackY, width: (end - start) * trackWidth, height: thickness)
+            bar.cornerRadius = thickness / 2
             windows.addSublayer(bar)
         }
         let track = CALayer()
-        track.frame = CGRect(x: inset, y: trackY, width: trackWidth, height: 4)
+        track.frame = CGRect(x: inset, y: trackY, width: trackWidth, height: thickness)
         track.backgroundColor = NSColor(white: 0, alpha: 0.115).cgColor
-        track.cornerRadius = 2
+        track.cornerRadius = thickness / 2
         insertSublayer(track, below: windows)
         let strike = KendamaWorld.strikeWindow
         segment(strikeBar, strike.lowerBound, strike.upperBound, .systemOrange)
         segment(CALayer(), KendamaWorld.cushionStart, 1, .systemMint)
         // Both options overlap the strike, so they share a second line.
         func cue(_ bar: CALayer, _ window: ClosedRange<Double>, _ color: NSColor) {
-            bar.frame = CGRect(x: inset + window.lowerBound * trackWidth, y: trackY - 4,
-                               width: (window.upperBound - window.lowerBound) * trackWidth, height: 2)
+            bar.frame = CGRect(x: inset + window.lowerBound * trackWidth, y: trackY - 3,
+                               width: (window.upperBound - window.lowerBound) * trackWidth, height: 1.5)
             bar.backgroundColor = color.cgColor
-            bar.cornerRadius = 1
+            bar.cornerRadius = 0.75
             windows.addSublayer(bar)
         }
         cue(yankBar, KendamaWorld.yankWindow, .systemPurple)
         cue(swapBar, KendamaWorld.swapWindow, .systemCyan)
-        marker.bounds = CGRect(x: 0, y: 0, width: 6, height: 12)
-        marker.cornerRadius = 3
+        marker.bounds = CGRect(x: 0, y: 0, width: 5, height: 10)
+        marker.cornerRadius = 2.5
         marker.backgroundColor = NSColor(white: 0.16, alpha: 1).cgColor
         marker.borderWidth = 1
         marker.borderColor = NSColor.white.cgColor
@@ -83,9 +93,9 @@ final class TrickMeter: CALayer {
     required init?(coder: NSCoder) { nil }
 
     func sync(_ world: KendamaWorld, charge: Double?, pointer: Vec2, scale: CGFloat,
-              contentsScale: CGFloat, screen: CGRect, now: CFTimeInterval) {
+              contentsScale: CGFloat, screen: CGRect, now: CFTimeInterval, tutorial: Tutorial? = nil) {
         let progress = world.popProgress
-        isHidden = progress == nil && charge == nil
+        isHidden = tutorial != nil || (progress == nil && charge == nil)
         let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         comboLabel.sync(count: world.comboCount, moves: world.comboText, scale: contentsScale, now: now,
                         reduceMotion: reduced)
@@ -93,13 +103,18 @@ final class TrickMeter: CALayer {
         let x = pointer.x * unit
         _ = crowd.sync(count: world.comboCount, hand: CGPoint(x: x, y: pointer.y * unit),
                        scale: scale, screen: screen, now: now, reduceMotion: reduced)
-        guard !isHidden || !comboLabel.isHidden else { return }
+        guard tutorial != nil || !isHidden || !comboLabel.isHidden else { return }
 
         // Reserve the burst's full width even before the first catch. New
         // spectators can spread behind the HUD without moving either readout.
-        let margin = ComboLabel.width / 2 + 24
-        let distance: CGFloat = 160
-        let side: CGFloat = x + distance + margin <= screen.maxX || x <= screen.midX ? 1 : -1
+        let margin = tutorial == nil ? ComboLabel.width / 2 + 24 : TutorialCard.width / 2 + 12
+        let distance = tutorial == nil ? 160 : TutorialCard.width / 2 + 132 * scale
+        // Keep the stack on the same side when sliding across the centre.
+        if tutorial != nil {
+            if x + distance + margin > screen.maxX { practiceSide = -1 }
+            if x - distance - margin < screen.minX { practiceSide = 1 }
+        }
+        let side: CGFloat = tutorial != nil ? practiceSide : (x + distance + margin <= screen.maxX || x <= screen.midX ? 1 : -1)
         let anchorX = max(screen.minX + margin, min(screen.maxX - margin, x + side * distance))
         let halfHeight = bounds.midY + 3
         position = CGPoint(x: anchorX,
@@ -119,9 +134,9 @@ final class TrickMeter: CALayer {
         marker.isHidden = progress == nil
         chargeBar.isHidden = charge == nil
         if let charge {
-            chargeBar.backgroundColor = (charge >= 1 ? NSColor.systemMint : NSColor.systemBlue).cgColor
+            chargeBar.backgroundColor = (charge >= 1 ? NSColor.systemMint : MeterStyle.kleinBlue).cgColor
             // While chaining, leave the current strike/catch windows visible.
-            chargeBar.frame = CGRect(x: inset, y: progress == nil ? trackY : trackY - 5, width: charge * trackWidth, height: 4)
+            chargeBar.frame = CGRect(x: inset, y: progress == nil ? trackY : trackY - 4, width: charge * trackWidth, height: thickness)
         }
         let u = progress ?? 0
         yankBar.isHidden = charge != nil || !world.canYankPop
@@ -187,6 +202,6 @@ final class TrickMeter: CALayer {
         }
         else { title = target + "   ·   F  /  X" }
         if label.string as? String != title { label.string = title }
-        marker.position = CGPoint(x: inset + u * trackWidth, y: trackY + 2)
+        marker.position = CGPoint(x: inset + u * trackWidth, y: trackY + thickness / 2)
     }
 }

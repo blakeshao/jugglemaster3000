@@ -259,8 +259,9 @@ final class MetalRenderer {
         surfaceDepthState = gpu.makeDepthStencilState(descriptor: z)!
         let tama = Mesh(gpu, "Tama")
         roundSet = [Mesh(gpu, "Ken"), Mesh(gpu, "Sarado"), tama]
-        gothicSet = [roundSet[0], roundSet[1], Mesh(gpu, "GothicTama")]
-        angelicSet = [roundSet[0], roundSet[1], Mesh(gpu, "AngelicTama")]
+        let cross = [Mesh(gpu, "Cross"), Mesh(gpu, "CrossSpike")]
+        gothicSet = cross + [Mesh(gpu, "GothicTama")]
+        angelicSet = cross + [Mesh(gpu, "AngelicTama")]
         steelSet = [Mesh(gpu, "SteelKen"), Mesh(gpu, "SteelSarado"), tama]
         blockSet = ["BlockKen", "BlockSarado", "Block"].map { Mesh(gpu, $0) }
         pebbleSet = ["PlainKen", "PlainSarado", "Pebble"].map { Mesh(gpu, $0) }

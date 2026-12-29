@@ -29,8 +29,8 @@ final class SkillGuideWindow: NSWindow {
             }
             let guide = SkillGuide()
             let split = NSSplitViewController()
-            let sidebar = NSHostingController(rootView: SkillSidebar(guide: guide))
-            let detail = NSHostingController(rootView: SkillDetail(guide: guide))
+            let sidebar = NSHostingController(rootView: SkillSidebar(guide: guide).font(Satoshi.swiftUI(13)))
+            let detail = NSHostingController(rootView: SkillDetail(guide: guide).font(Satoshi.swiftUI(13)))
             sidebar.sizingOptions = []
             detail.sizingOptions = []
             let item = NSSplitViewItem(sidebarWithViewController: sidebar)
@@ -90,7 +90,7 @@ private struct SkillSidebar: View {
                     row(Skill.intro, icon: Image(systemName: "hand.tap"))
                     ForEach(Skill.groups, id: \.title) { group in
                         Text(group.title)
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(Satoshi.swiftUI(11, .bold))
                             .foregroundStyle(.secondary)
                             .padding(.leading, 6)
                             .padding(.top, 16)
@@ -118,7 +118,7 @@ private struct SkillSidebar: View {
         return Button { guide.selected = skill } label: {
             HStack(spacing: 6) {
                 icon.renderingMode(.template).font(.system(size: 16)).frame(width: 22)
-                Text(skill.name).font(.system(size: 13)).lineLimit(1)
+                Text(skill.name).font(Satoshi.swiftUI(13, .medium)).lineLimit(1)
             }
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
@@ -154,7 +154,7 @@ private struct Lesson: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(skill.name).font(.title2.bold())
+            Text(skill.name).font(Satoshi.swiftUI(22, .bold))
             VStack(spacing: 0) {
                 Preview(skill: skill, playback: playback)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -165,7 +165,7 @@ private struct Lesson: View {
                 BasicControls(playback: playback)
             } else {
                 CueStrip(skill: skill, playback: playback)
-                Text(skill.tip).font(.system(size: 15)).lineSpacing(3)
+                Text(skill.tip).font(Satoshi.swiftUI(15)).lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minHeight: 60, alignment: .topLeading)
             }
@@ -202,7 +202,7 @@ private struct Keycap: View {
     init(_ key: String, active: Bool = false) { self.key = key; self.active = active }
     var body: some View {
         Text(key)
-            .font(.system(size: 13, weight: .semibold, design: .monospaced))
+            .font(Satoshi.swiftUI(13, .bold))
             .padding(.horizontal, 9)
             .frame(minWidth: 32, minHeight: 25)
             .foregroundStyle(active ? Color.white : .primary)
@@ -250,14 +250,14 @@ private struct BasicControls: View {
                 Text("Pick up / drop")
             }
         }
-        .font(.system(size: 13, weight: .medium))
+        .font(Satoshi.swiftUI(13, .medium))
         Divider()
         HStack(spacing: 12) {
             Text("Scroll to turn your wrist.").foregroundStyle(step?.input == .scroll ? .primary : .secondary)
             Text("Option-drag to orbit.").foregroundStyle(step?.input == .orbit ? .primary : .secondary)
             Text("Shift-scroll to adjust depth.").foregroundStyle(step?.input == .depth ? .primary : .secondary)
         }
-        .font(.callout)
+        .font(Satoshi.swiftUI(12))
     }
 }
 
