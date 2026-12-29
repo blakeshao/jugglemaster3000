@@ -147,10 +147,10 @@ so you can practice alongside it. With Reduce Motion on, press Play to start.
 | **S** | yank during a W pop with the handle upright |
 | **R** while holding | reset upright in hand with the ball on the spike and clear any charge or trick |
 | **Space** / **Shift-Space** | spin the ken in place forward / backward |
-| **A** / **D** | turn 90° counter-clockwise / clockwise, or pick left / right for 极意. In a ball-grip pop, turn the airborne ken |
+| **A** / **D** | turn 90° counter-clockwise / clockwise, or pick left / right for the bird. In a ball-grip pop, turn the airborne ken |
 | **Shift-A** / **Shift-D** | turn 45° |
 | **Q** | flip the seated kendama, switch grips when loose, or juggle midair |
-| **E** | select 极意 with spike up, a handle stall with a side cup up, or airplane in ball grip. Tap again to cancel |
+| **E** | select the bird with spike up, a handle stall with a side cup up, or airplane in ball grip. Tap again to cancel |
 | **F** | strike during the orange part of the meter |
 | **X** | cushion the landing in green, helping hold a stall or lighthouse |
 | **Scroll** while holding | turn your wrist smoothly |
@@ -234,47 +234,47 @@ in green to soften the landing (from 83%).
 
 | Trick | Keys |
 |---|---|
-| Ken flip into big cup | W → Space → D → slide left under the ball |
-| Double flip | W → Space → Space |
-| Yank spike | W → S near the peak |
-| 极意 | W → E. Add A for the left rim or D for the right |
-| Handle stall | W → A or D → E |
-| Downspike (天中杀) | W → D → D → line up the inverted spike → F |
-| Tap into lighthouse | Q → W → F → X |
+| Ken Flip into Big Cup | W → Space → D → slide left under the ball |
+| Double Ken Flip | W → Space → Space |
+| Yank Spike | W → S near the peak |
+| Bird | W → E. Add A for the left rim or D for the right |
+| Handle Stall | W → A or D → E |
+| Downspike | W → D → D → line up the inverted spike → F |
+| Ken Tap into Lighthouse | Q → W → F → X |
 | Lighthouse | Q → W → X |
-| Big Cap / Small Cap | Q → W → A / D |
-| Juggle to Big Cap | W → Q → A |
+| Lunar / Small Cup Lunar | Q → W → A / D |
+| Juggle to Lunar | W → Q → A |
 | Airplane | Q → W → A → A, Q → W → D → D or Q → W → E |
-| Flip into airplane | Q → W → Space → E |
-| Juggle to airplane | W → Q → E |
-| Ball hit into big cup | W → D → slide left → F → follow the rebound → X |
-| Juggle to lighthouse | W → Q → X |
-| Juggle to spike | W → Q → Q → X |
-| Juggle with a ken flip | W → Q → Space → Q → X |
+| Ken Flip into Airplane | Q → W → Space → E |
+| Juggle to Airplane | W → Q → E |
+| Tap into Big Cup | W → D → slide left → F → follow the rebound → X |
+| Juggle to Lighthouse | W → Q → X |
+| Juggle to Spike | W → Q → Q → X |
+| Juggle with a Ken Flip | W → Q → Space → Q → X |
 
 **For ball tricks**, press **Q** with the ball on the spike or in a cup.
 The kendama turns upside down as one piece and leaves the ball in your hand.
 Tap **W** during the turn to pop the ken as soon as the turn finishes,
 or press **Q** again after the turn to flip back to the handle.
-From lighthouse or a cap, **Q** returns the ball to the same cup in handle grip.
+From lighthouse or a lunar, **Q** returns the ball to the same cup in handle grip.
 
 **Choose a landing** while charging **W** to launch immediately, or
 during the first 72% of the flight. The choice lasts one pop. After **Q**
 you can choose the incoming grip’s landing even before the swap finishes.
 
-- **Ball grip (dama)** defaults to lighthouse. Tap **A** for Big Cap or
-  **D** for Small Cap. The ken balances sideways on the chosen cup.
+- **Ball grip (dama)** defaults to lighthouse. Tap **A** for Lunar or
+  **D** for Small Cup Lunar. The ken balances sideways on the chosen cup.
   Each tap turns the landing another 90°. Turn twice in the same direction
   for airplane, or tap the opposite key to undo a turn. Four turns bring
   you back to lighthouse. **E** is a shortcut to airplane and a second
   **E** restores lighthouse. Tap **X** in green to soften any catch.
 - **Handle grip** uses whichever face is up when you press **E**.
-  Tap **E** again to cancel. A clean 极意 or handle stall holds on its own.
+  Tap **E** again to cancel. A clean bird or handle stall holds on its own.
   Tap **X** in green for a softer catch.
 
 | Face up | Default | With E |
 |---|---|---|
-| Spike | Spike | 极意 balances the ball between the spike and the nearer cup rim. Press **A** for left or **D** for right. The ken stays upright. |
+| Spike | Spike | Bird balances the ball between the spike and the nearer cup rim. Press **A** for left or **D** for right. The ken stays upright. |
 | Big or small cup | Cup catch | Handle stall on the rim of the base cup |
 | Base cup | Base cup catch | No effect, including while charging **W** |
 
@@ -303,7 +303,7 @@ one trail follows the airborne piece and fades as you catch it. Press **Space** 
 holding the ball to flip the airborne ken without changing its path. To finish,
 skip the next Q and press **X** in green. Holding the ball gives you a
 lighthouse, and holding the upright handle gives you a spike. A strike,
-极意, handle stall, cap or airplane commits that flight to its own trick.
+bird, handle stall, lunar or airplane commits that flight to its own trick.
 
 **With the ball hanging below the ken**, W adds upward speed and preserves
 the ball's swing. Move the hand to meet the ball, or press Q to juggle
@@ -326,7 +326,7 @@ away, the solid side can still bounce off. Cups help from within 45 mm
 sideways and 110 mm above the seat at any ball angle. Assistance fades
 near the edge of each range and stops at first contact.
 
-For a **downspike (天中杀)**, line up the inverted spike horizontally with
+For a **downspike**, line up the inverted spike horizontally with
 the ball and press **F** in orange. Keep your hand steady. The ken sweeps
 around the falling ball, enters the hole from above and rolls upright.
 The whole game view, including the timing meter, kicks sideways on
@@ -337,7 +337,7 @@ downspike or yank. Misses, Q swaps and deliberate strike rebounds
 keep moving. Motion blur clears on impact.
 Turn on Reduce Motion in macOS to disable shake, squash, blur, light trails and impact rings.
 
-Turning the wrist or moving sharply breaks the balance of a cap, 极意,
+Turning the wrist or moving sharply breaks the balance of a lunar, bird,
 handle stall or cushioned lighthouse.
 
 With the ken in hand, **Space** spins it around its center in 120 ms.

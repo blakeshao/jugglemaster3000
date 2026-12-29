@@ -3,11 +3,11 @@
 package struct Combo {
     package enum Move: String, Sendable {
         case flip = "Ken Flip", reverseFlip = "Reverse Ken Flip"
-        case juggle = "Juggle", kenTap = "Ken Tap", ballStrike = "Ball Strike"
+        case juggle = "Juggle", kenTap = "Ken Tap", tap = "Tap"
         case spike = "Spike", yank = "Yank Spike", downspike = "Downspike"
         case bigCup = "Big Cup", smallCup = "Small Cup", baseCup = "Base Cup"
-        case candle = "Candle", stall = "Handle Stall", bird = "极意"
-        case bigCap = "Big Cap", smallCap = "Small Cap"
+        case candle = "Candle", stall = "Handle Stall", bird = "Bird"
+        case lunar = "Lunar", smallCupLunar = "Small Cup Lunar"
         case lighthouse = "Lighthouse", airplane = "Airplane"
     }
 

@@ -184,7 +184,7 @@ final class SelfTest {
         check("a plain spike cannot pass the flip lesson", !t.landed && t.step == .flip && t.needsReset)
         t.reset()
         practice("Ken Flip")
-        for name in ["Big Cup", "Small Cup", "Base Cup", "Yank Spike", "Bird · 极意", "Lighthouse", "Juggle"] {
+        for name in ["Big Cup", "Small Cup", "Base Cup", "Yank Spike", "Bird", "Lighthouse", "Juggle"] {
             practice(name)
         }
         check("the final juggle ends practice in hand", t.finished && t.step == .juggle)
@@ -1122,27 +1122,27 @@ final class SelfTest {
             key("w")
             key("a")
             key("w", up: true)
-            check("Q W A queues a big cap and releases the charge", w.queuedLanding == .bigCap && c.popCharge == nil)
+            check("Q W A queues a lunar and releases the charge", w.queuedLanding == .lunar && c.popCharge == nil)
         }
         at(1.2) { [self] in
             let seat = w.kenDesignPoint(KenDesign.bigCupCenterX + KenDesign.cupRadius - BallDesign.radius, 0)
-            check("A balances the big cup on the ball", w.comboText == "Big Cap" && w.grabbed == .ball
+            check("A balances the big cup on the ball", w.comboText == "Lunar" && w.grabbed == .ball
                   && (w.ballCenter - seat).length < 0.003)
             key("w")
             key("w", up: true)
             key("d")
-            check("D selects the small cup on the next pop", w.landingOption == .smallCap)
+            check("D selects the small cup on the next pop", w.landingOption == .smallCupLunar)
             key("d")
             check("a second D turns to airplane", w.aimingAirplane)
             key("a")
-            check("A backs up one turn", w.landingOption == .smallCap)
+            check("A backs up one turn", w.landingOption == .smallCupLunar)
             key("a")
             check("A returns to lighthouse", w.landingOption == nil)
             key("r")
             key("w")
             key("e")
             key("w", up: true)
-            check("W + E launches 极意 on the upright ken", c.popCharge == nil && w.aimingBird)
+            check("W + E launches Bird on the upright ken", c.popCharge == nil && w.aimingBird)
             key("a")
             check("A picks the left rim", w.landingOption == .leftBird)
             key("d")
@@ -1154,7 +1154,7 @@ final class SelfTest {
         }
         at(1.1) { [self] in
             let rim = w.kenDesignPoint(-34, 45)
-            check("极意 holds between the cup and upright spike without X", w.aimingBird && !w.cushioned
+            check("Bird holds between the cup and upright spike without X", w.aimingBird && !w.cushioned
                   && cos(w.ken.angle) > 0.99 && w.popProgress == nil && (w.ballCenter - rim).length < 0.003)
             key("r")
             key("d")
