@@ -1,7 +1,7 @@
 #!/bin/bash
 # Installs (or updates) Kendama from the latest GitHub release:
 #
-#   curl -fsSL https://raw.githubusercontent.com/blakeshao/dama-ken/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/blakeshao/jugglemaster3000/main/install.sh | bash
 #
 # Kendama isn't notarized yet. A zip downloaded with a browser would show
 # "Apple could not verify…"; a zip fetched with curl doesn't carry the
@@ -10,7 +10,7 @@ set -euo pipefail
 
 # Everything runs inside main so a truncated download can't run half a script.
 main() {
-  local repo="blakeshao/dama-ken"
+  local repo="blakeshao/jugglemaster3000"
   local url="https://github.com/$repo/releases/latest/download/Kendama.zip"
 
   if [[ "$(uname -s)" != Darwin ]]; then

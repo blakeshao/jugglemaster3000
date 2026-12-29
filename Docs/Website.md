@@ -9,43 +9,36 @@ skins share a continuous trajectory. The silver trail grows with the combo
 count and fades after the final spike. The first and last poses use Natural
 Beech with the ball on the spike.
 
-## Preview on a Mac
+## Preview
 
-From the repository root, build the app, package the site, and serve the
-output with a static server that supports video range requests.
-
-```sh
-UNIVERSAL=1 ./Scripts/build-app.sh
-./Scripts/build-site.sh
-npx serve -l tcp://127.0.0.1:4173 build/site
-```
-
-Open [localhost:4173](http://localhost:4173). The preview command works
-on this Mac while the server is running.
-
-## Hosting
-
-Pass the final HTTPS address, including any subdirectory, to the packaging script.
+The page is static. Serve `Website/` with a server that supports video range
+requests:
 
 ```sh
-./Scripts/build-site.sh https://example.com/kendama
+npx serve -l tcp://127.0.0.1:4173 Website
 ```
 
-Serve the contents of `build/site/` at that address. The script packages
-`build/Kendama.app` as `Kendama.zip` and points the install command and
-installer at the same site. Visitors can download the app without GitHub
-access. Rebuild the site when the address or the app changes.
+Open [localhost:4173](http://localhost:4173).
 
-## Deploying to blakeshao.xyz/jugglemaster3000
+## Deploying
 
-The site is its own Vercel project, `kendama`. The personal site's
-`vercel.json` redirects `/jugglemaster3000` to `/jugglemaster3000/` and
-rewrites `/jugglemaster3000/*` to that project. Vercel can't build the macOS
-app, so deploys run from a Mac.
+The page lives at blakeshao.xyz/jugglemaster3000. It's its own Vercel project,
+`kendama`, connected to this repository with Root Directory set to `Website`.
+Each push to `main` deploys the page as is. There's no build step.
+
+The personal site's `vercel.json` redirects `/jugglemaster3000` to
+`/jugglemaster3000/` and rewrites `/jugglemaster3000/*` to that project. The
+trailing slash matters: the page uses relative asset paths.
+
+## Releasing the app
+
+The install command on the page runs `install.sh` from `main`, which downloads
+`Kendama.zip` from the latest GitHub release. Vercel can't build the macOS app,
+so releases are built on a Mac:
 
 ```sh
-UNIVERSAL=1 ./Scripts/build-app.sh
-./Scripts/deploy-site.sh
+./Scripts/release.sh 1.1
+gh release create v1.1 build/Kendama.zip --title "Kendama 1.1" --generate-notes
 ```
 
-The trailing slash matters: the page uses relative asset paths.
+Merging changes the page; publishing a release changes the app.
