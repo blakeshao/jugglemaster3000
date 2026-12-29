@@ -10,13 +10,13 @@ up with the mouse, and play by hand or with keyboard-assisted tricks.
 Needs macOS 14 or later, on Apple silicon or Intel. Paste this into Terminal:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/blakeshao/dama-ken/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/blakeshao/jugglemaster3000/main/install.sh | bash
 ```
 
 It downloads the latest release into `/Applications` and opens it. Run the same command again to update.
 
 **Or download it yourself:** get `Kendama.zip` from the
-[latest release](https://github.com/blakeshao/dama-ken/releases/latest), unzip it, and drag
+[latest release](https://github.com/blakeshao/jugglemaster3000/releases/latest), unzip it, and drag
 **Kendama** into Applications. The app isn't notarized yet, so the first time you open it macOS
 says it can't verify the developer. Click **Done**, then open **System Settings → Privacy &
 Security**, scroll down, and click **Open Anyway**. You only have to do this once.
