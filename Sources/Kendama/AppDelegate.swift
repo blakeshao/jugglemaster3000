@@ -18,7 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = AppDelegate.kendamaGlyph
-        statusItem.button?.toolTip = "Kendama"
+        statusItem.button?.toolTip = "JuggleMaster3000"
         menu.delegate = self
         statusItem.menu = menu
         rebuildMenu(menu)
@@ -122,7 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(item("Start Tutorial", #selector(startTutorial)))
         }
         menu.addItem(item("How to Play…", #selector(showHelp)))
-        menu.addItem(item("Quit Kendama", #selector(quit), key: "q"))
+        menu.addItem(item("Quit JuggleMaster3000", #selector(quit), key: "q"))
     }
 
     @objc private func standUp(_ sender: NSMenuItem) {
