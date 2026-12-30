@@ -33,12 +33,12 @@ trailing slash matters: the page uses relative asset paths.
 ## Releasing the app
 
 The install command on the page runs `install.sh` from `main`, which downloads
-`Kendama.zip` from the latest GitHub release. Vercel can't build the macOS app,
+`JuggleMaster3000.zip` from the latest GitHub release. Vercel can't build the macOS app,
 so releases are built on a Mac:
 
 ```sh
 ./Scripts/release.sh 1.1
-gh release create v1.1 build/Kendama.zip --title "Kendama 1.1" --generate-notes
+gh release create v1.1 build/JuggleMaster3000.zip --title "JuggleMaster3000 1.1" --generate-notes
 ```
 
 Merging changes the page; publishing a release changes the app.

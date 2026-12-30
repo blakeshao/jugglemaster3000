@@ -1,4 +1,4 @@
-# Kendama
+# JuggleMaster3000
 
 A kendama that lives on your Mac's desktop. It stands on top of the Dock, you pick it
 up with the mouse, and play by hand or with keyboard-assisted tricks.
@@ -15,9 +15,9 @@ curl -fsSL https://raw.githubusercontent.com/blakeshao/jugglemaster3000/main/ins
 
 It downloads the latest release into `/Applications` and opens it. Run the same command again to update.
 
-**Or download it yourself:** get `Kendama.zip` from the
+**Or download it yourself:** get `JuggleMaster3000.zip` from the
 [latest release](https://github.com/blakeshao/jugglemaster3000/releases/latest), unzip it, and drag
-**Kendama** into Applications. The app isn't notarized yet, so the first time you open it macOS
+**JuggleMaster3000** into Applications. The app isn't notarized yet, so the first time you open it macOS
 says it can't verify the developer. Click **Done**, then open **System Settings → Privacy &
 Security**, scroll down, and click **Open Anyway**. You only have to do this once.
 
@@ -26,15 +26,15 @@ Security**, scroll down, and click **Open Anyway**. You only have to do this onc
 Needs macOS 14+ and the Swift toolchain (Xcode or just the Command Line Tools).
 
 ```sh
-./Scripts/build-app.sh      # → build/Kendama.app
-open build/Kendama.app
+./Scripts/build-app.sh      # → build/JuggleMaster3000.app
+open build/JuggleMaster3000.app
 ```
 
 It has no Dock icon; look for the small kendama in the menu bar (that is also where Quit is).
 
 ## Skins
 
-Right-click the toy or open the menu bar icon and choose **Skin**. Kendama
+Right-click the toy or open the menu bar icon and choose **Skin**. JuggleMaster3000
 remembers your selection. **Natural Beech** is the default.
 
 - **All Black** pairs a blackened metal cross with a crowned mask in relief
@@ -173,7 +173,7 @@ crystal with a hint of transparency and bright reflections. **Brutalist Blocks**
 builds each spectator from offset gray concrete slabs and open frames. Metal
 renders both Blender casts and caches each pose for playback. **Black & White Pixels** uses crisp
 monochrome silhouettes.
-Kendama saves the crowd choice separately from the toy skin.
+JuggleMaster3000 saves the crowd choice separately from the toy skin.
 
 Every ten moves, another group of spectators rushes in from
 the sides, leaving the center clear for the kendama. The lower rows fan out
@@ -217,7 +217,7 @@ bounces stay dark.
 Choose **Trail Color** from the right-click menu or the menu bar
 to change the trail, symbols and landing sparks together. Choose **Ink**
 for a light desktop, **White** for the original glow, or **Custom…** to
-pick any color. Kendama remembers your choice.
+pick any color. JuggleMaster3000 remembers your choice.
 
 Keep popping to extend the chain. The readout shows the last three move
 names and counts the full combo. A missed pop, release, reset or 2.5 seconds
@@ -435,19 +435,19 @@ carried), 60 random drops that must all come to rest, and two minutes of violent
 handling (nothing may tunnel, stretch the string, or blow up).
 
 ```sh
-build/Kendama.app/Contents/MacOS/Kendama --selftest
+build/JuggleMaster3000.app/Contents/MacOS/JuggleMaster3000 --selftest
 ```
 
 launches the real app and plays with it using synthetic mouse events (grab, drag, scroll,
 click-to-hold, drop), checking that the window, hit-testing, frame loop and physics
 sliders respond. It does not touch your actual cursor or your saved settings.
 
-`Kendama --snapshot out.png` and `Kendama --filmstrip out.png` render simulated poses and
+`JuggleMaster3000 --snapshot out.png` and `JuggleMaster3000 --filmstrip out.png` render simulated poses and
 a short sequence of motion offscreen, for judging the artwork and how the string moves.
 
-`Kendama --views out.png` renders three camera angles and checks that mouse rays
+`JuggleMaster3000 --views out.png` renders three camera angles and checks that mouse rays
 pick the ball and ken from each view.
-`Kendama --skins out.png` renders the full-toy finishes side by side and
+`JuggleMaster3000 --skins out.png` renders the full-toy finishes side by side and
 checks mouse picking at the block corners, steel grip, plywood arms, jade
 bead, remote, pack, notebook and adapter.
 
@@ -457,5 +457,5 @@ bead, remote, pack, notebook and adapter.
 Sources/KendamaCore   physics: geometry, collision, solver, string (no AppKit)
 Sources/Kendama       the app, Metal renderer, exported meshes, input and sound
 Sources/kendama-check headless physics validation
-Scripts/build-app.sh  assembles and ad-hoc signs build/Kendama.app
+Scripts/build-app.sh  assembles and ad-hoc signs build/JuggleMaster3000.app
 ```

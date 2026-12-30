@@ -134,7 +134,7 @@ final class SelfTest {
 
     private func checkMenuAndGuide() {
         guard let menu = c.menuProvider?() else { check("menu available", false); return }
-        let commands = ["Stand It Up Here", "Skin", "Crowd Style", "Trail Color", "Size", "Sound", "Start Tutorial", "How to Play…", "Quit Kendama"]
+        let commands = ["Stand It Up Here", "Skin", "Crowd Style", "Trail Color", "Size", "Sound", "Start Tutorial", "How to Play…", "Quit JuggleMaster3000"]
         check("the native menu exposes the player actions",
               menu.items.filter { !$0.isSeparatorItem }.map(\.title) == commands)
         check("the native menu marks the current size and sound setting",

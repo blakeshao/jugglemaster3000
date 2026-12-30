@@ -1,9 +1,9 @@
 #!/bin/bash
-# Installs (or updates) Kendama from the latest GitHub release:
+# Installs (or updates) JuggleMaster3000 from the latest GitHub release:
 #
 #   curl -fsSL https://raw.githubusercontent.com/blakeshao/jugglemaster3000/main/install.sh | bash
 #
-# Kendama isn't notarized yet. A zip downloaded with a browser would show
+# JuggleMaster3000 isn't notarized yet. A zip downloaded with a browser would show
 # "Apple could not verify…"; a zip fetched with curl doesn't carry the
 # quarantine flag, so the app opens without that prompt.
 set -euo pipefail
@@ -11,15 +11,15 @@ set -euo pipefail
 # Everything runs inside main so a truncated download can't run half a script.
 main() {
   local repo="blakeshao/jugglemaster3000"
-  local url="https://github.com/$repo/releases/latest/download/Kendama.zip"
+  local url="https://github.com/$repo/releases/latest/download/JuggleMaster3000.zip"
 
   if [[ "$(uname -s)" != Darwin ]]; then
-    fail "Kendama is a macOS app."
+    fail "JuggleMaster3000 is a macOS app."
   fi
   local major
   major="$(sw_vers -productVersion | cut -d. -f1)"
   if (( major < 14 )); then
-    fail "Kendama needs macOS 14 (Sonoma) or later; this Mac has $(sw_vers -productVersion)."
+    fail "JuggleMaster3000 needs macOS 14 (Sonoma) or later; this Mac has $(sw_vers -productVersion)."
   fi
 
   local dest="/Applications"
@@ -32,25 +32,28 @@ main() {
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
 
-  echo "Downloading Kendama…"
-  curl -fL --progress-bar "$url" -o "$tmp/Kendama.zip" \
+  echo "Downloading JuggleMaster3000…"
+  curl -fL --progress-bar "$url" -o "$tmp/JuggleMaster3000.zip" \
     || fail "Download failed from $url"
-  ditto -x -k "$tmp/Kendama.zip" "$tmp" || fail "The download is not a valid zip."
-  [[ -d "$tmp/Kendama.app" ]] || fail "The zip doesn't contain Kendama.app."
+  ditto -x -k "$tmp/JuggleMaster3000.zip" "$tmp" || fail "The download is not a valid zip."
+  [[ -d "$tmp/JuggleMaster3000.app" ]] || fail "The zip doesn't contain JuggleMaster3000.app."
 
-  # Quit a running copy before replacing it.
-  if pgrep -xq Kendama; then
-    echo "Quitting the running Kendama…"
-    pkill -x Kendama || true
-    sleep 1
-  fi
+  # Quit a running copy before replacing it. Kendama is the app's old name.
+  local name
+  for name in JuggleMaster3000 Kendama; do
+    if pgrep -xq "$name"; then
+      echo "Quitting the running $name…"
+      pkill -x "$name" || true
+      sleep 1
+    fi
+  done
 
-  rm -rf "$dest/Kendama.app"
-  mv "$tmp/Kendama.app" "$dest/"
-  xattr -dr com.apple.quarantine "$dest/Kendama.app" 2>/dev/null || true
+  rm -rf "$dest/JuggleMaster3000.app" "$dest/Kendama.app"
+  mv "$tmp/JuggleMaster3000.app" "$dest/"
+  xattr -dr com.apple.quarantine "$dest/JuggleMaster3000.app" 2>/dev/null || true
 
-  echo "Installed to $dest/Kendama.app"
-  open "$dest/Kendama.app"
+  echo "Installed to $dest/JuggleMaster3000.app"
+  open "$dest/JuggleMaster3000.app"
   echo "Look for the small kendama in the menu bar. That's also where Quit is."
 }
 
